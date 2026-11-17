@@ -32,7 +32,7 @@ data class AudioFileInfo(
     val bitsPerSample: Int?,
     val channels: Int,
     val durationMs: Long,
-    /** Taxa média declarada no arquivo, em bits/s (ALAC: do "magic cookie"; 0 se ausente). */
+    /** Taxa média em bits/s: a declarada no arquivo quando plausível, senão estimada pelo tamanho. */
     val averageBitrate: Long,
     val title: String?,
     val artist: String?,
@@ -46,14 +46,20 @@ data class AudioFileInfo(
     val genre: String?,
     val compilation: Boolean,
     val picture: EmbeddedPicture?,
-    /** Bytes do ALACSpecificConfig (24 bytes), útil para diagnóstico. */
-    val alacMagicCookie: ByteArray?,
+    /** Configuração do decodificador: ALACSpecificConfig (24 bytes) ou AudioSpecificConfig do AAC. */
+    val codecConfig: ByteArray?,
 ) {
     val isLossless: Boolean get() = codec == "alac"
     val isHiRes: Boolean get() = isLossless && ((bitsPerSample ?: 16) > 16 || sampleRate > 48_000)
 }
 
 class Mp4FormatException(message: String) : IOException(message)
+
+/** Pacotes de áudio na ordem de decodificação. */
+class SampleTable(val offsets: LongArray, val sizes: IntArray) {
+    val count: Int get() = sizes.size
+    val maxSize: Int get() = sizes.maxOrNull() ?: 0
+}
 
 /**
  * Leitor mínimo de contêiner ISO/MP4 (M4A): percorre só as caixas necessárias, sem carregar o áudio.
@@ -82,7 +88,11 @@ object Mp4Reader {
             bitsPerSample = track.bits,
             channels = track.channels,
             durationMs = durationMs,
-            averageBitrate = track.avgBitrate,
+            // O ALAC costuma declarar a taxa do áudio sem compressão (ex.: 9216 kbps em 24/192).
+            // Nesse caso, ou se faltar, estimamos pela relação tamanho do arquivo / duração.
+            averageBitrate = track.avgBitrate.takeIf {
+                it > 0 && it < track.sampleRate.toLong() * (track.bits ?: 16) * track.channels
+            } ?: if (durationMs > 0) src.size * 8_000 / durationMs else 0L,
             title = st.tags["©nam"],
             artist = st.tags["©ART"],
             album = st.tags["©alb"],
@@ -93,12 +103,56 @@ object Mp4Reader {
             genre = st.tags["©gen"],
             compilation = st.compilation,
             picture = st.picture,
-            alacMagicCookie = track.cookie,
+            codecConfig = track.cookie,
         )
     }
 
     fun readPicture(src: SeekableSource, pic: EmbeddedPicture): ByteArray =
         ByteArray(pic.length).also { src.readFully(pic.offset, it) }
+
+    /**
+     * Posição e tamanho de cada pacote de áudio da primeira faixa de som (stsz + stsc + stco/co64).
+     * Usado pelo verificador de decodificação, que alimenta o decodificador sem passar pelo player.
+     */
+    fun readSampleTable(src: SeekableSource): SampleTable {
+        val st = State()
+        walk(src, 0, src.size, st, 0, parent = "")
+        val t = st.audioTrack ?: throw Mp4FormatException("nenhuma faixa de áudio")
+        val stsz = t.tables["stsz"] ?: throw Mp4FormatException("sem stsz")
+        val stsc = t.tables["stsc"] ?: throw Mp4FormatException("sem stsc")
+        val chunkBox = t.tables["stco"] ?: t.tables["co64"] ?: throw Mp4FormatException("sem stco/co64")
+
+        val sz = body(src, stsz, Int.MAX_VALUE)
+        val fixed = u32(sz, 4).toInt()
+        val count = u32(sz, 8).toInt()
+        val sizes = IntArray(count) { if (fixed != 0) fixed else u32(sz, 12 + it * 4).toInt() }
+
+        val co = body(src, chunkBox, Int.MAX_VALUE)
+        val chunks = u32(co, 4).toInt()
+        val is64 = chunkBox.type == "co64"
+        val chunkOffsets = LongArray(chunks) { if (is64) u64(co, 8 + it * 8) else u32(co, 8 + it * 4) }
+
+        val sc = body(src, stsc, Int.MAX_VALUE)
+        val entries = u32(sc, 4).toInt()
+        val firstChunk = IntArray(entries) { u32(sc, 8 + it * 12).toInt() }
+        val perChunk = IntArray(entries) { u32(sc, 12 + it * 12).toInt() }
+
+        val offsets = LongArray(count)
+        var sample = 0
+        for (e in 0 until entries) {
+            val last = if (e + 1 < entries) firstChunk[e + 1] - 1 else chunks
+            for (c in firstChunk[e]..last) {
+                var off = chunkOffsets[c - 1]
+                repeat(perChunk[e]) {
+                    if (sample < count) { offsets[sample] = off; off += sizes[sample]; sample++ }
+                }
+            }
+        }
+        if (sample != count) throw Mp4FormatException("tabela de amostras inconsistente ($sample de $count)")
+        return SampleTable(offsets, sizes)
+    }
+
+    private val SAMPLE_TABLES = setOf("stsz", "stsc", "stco", "co64")
 
     // ---------------------------------------------------------------------------------------
 
@@ -117,6 +171,7 @@ object Mp4Reader {
         var channels = 0
         var avgBitrate = 0L
         var cookie: ByteArray? = null
+        val tables = HashMap<String, Box>()
     }
 
     private class State {
@@ -181,6 +236,7 @@ object Mp4Reader {
                 box.type == "mdhd" -> st.current?.let { readMdhd(src, box, it) }
                 box.type == "hdlr" && parent == "mdia" -> st.current?.let { readHdlr(src, box, it) }
                 box.type == "stsd" -> st.current?.let { readStsd(src, box, it) }
+                parent == "stbl" && box.type in SAMPLE_TABLES -> st.current?.tables?.put(box.type, box)
                 parent == "ilst" -> readIlstItem(src, box, st)
             }
             pos = box.end
@@ -251,7 +307,9 @@ object Mp4Reader {
                 t.sampleRate = u32(b, c + 20).toInt()
                 t.codec = "alac"
             } else if (entry.type == "mp4a" && ty == "esds") {
-                t.codec = esdsCodec(b, p + 12, p + sz)
+                val (codec, dsi) = parseEsds(b, p + 12, p + sz)
+                t.codec = codec
+                t.cookie = dsi
             }
             p += sz
         }
@@ -261,23 +319,41 @@ object Mp4Reader {
         if (t.sampleRate <= 0 && t.timescale in 8000..768000) t.sampleRate = t.timescale.toInt()
     }
 
-    /** Identifica o objeto do descritor MPEG-4: 0x40 = AAC (MPEG-4 Audio); 0x69/0x6B = MP3. */
-    private fun esdsCodec(b: ByteArray, from: Int, to: Int): String {
-        var i = from
-        while (i < to - 2) {
-            if (b[i].toInt() == 0x04) { // DecoderConfigDescriptor
-                var j = i + 1
-                while (j < to && (b[j].toInt() and 0x80) != 0) j++
-                j++
-                if (j < to) return when (b[j].toInt() and 0xff) {
-                    0x40, 0x66, 0x67, 0x68 -> "aac"
-                    0x69, 0x6B -> "mp3"
-                    else -> "mp4a"
-                }
+    /**
+     * Lê o ES_Descriptor (ISO 14496-1): tipo do objeto (0x40 = AAC; 0x69/0x6B = MP3) e o
+     * DecoderSpecificInfo (para AAC, o AudioSpecificConfig que o decodificador precisa).
+     */
+    private fun parseEsds(b: ByteArray, from: Int, to: Int): Pair<String, ByteArray?> {
+        var p = from
+        fun tag(expected: Int): Int? { // devolve o tamanho do descritor e avança p até o conteúdo
+            if (p >= to || (b[p].toInt() and 0xff) != expected) return null
+            p++
+            var len = 0
+            repeat(4) {
+                if (p >= to) return null
+                val c = b[p++].toInt() and 0xff
+                len = (len shl 7) or (c and 0x7f)
+                if (c and 0x80 == 0) return len
             }
-            i++
+            return len
         }
-        return "aac"
+        if (tag(0x03) == null) return "aac" to null
+        if (p + 3 > to) return "aac" to null
+        val flags = b[p + 2].toInt() and 0xff
+        p += 3
+        if (flags and 0x80 != 0) p += 2                                  // streamDependenceFlag
+        if (flags and 0x40 != 0 && p < to) p += 1 + (b[p].toInt() and 0xff) // URL_Flag
+        if (flags and 0x20 != 0) p += 2                                  // OCRstreamFlag
+        if (tag(0x04) == null || p + 13 > to) return "aac" to null
+        val codec = when (b[p].toInt() and 0xff) {
+            0x40, 0x66, 0x67, 0x68 -> "aac"
+            0x69, 0x6B -> "mp3"
+            else -> "mp4a"
+        }
+        p += 13
+        val dsiLen = tag(0x05) ?: return codec to null
+        if (p + dsiLen > to) return codec to null
+        return codec to b.copyOfRange(p, p + dsiLen)
     }
 
     private fun readIlstItem(src: SeekableSource, item: Box, st: State) {

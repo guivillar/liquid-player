@@ -13,25 +13,28 @@ android {
         minSdk = 24
         // Android 11 da central. Mantido em 30 para que o comportamento testado seja o do aparelho.
         targetSdk = 30
-        versionCode = 1
-        versionName = "0.1.0-etapa2"
+        versionCode = 3
+        versionName = "0.3.0-etapa3"
         vectorDrawables.useSupportLibrary = true
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "x86_64")
-        }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // x86_64 só para o emulador do Mac.
+            ndk { abiFilters += listOf("armeabi-v7a", "x86_64") }
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Assinatura definida em Etapa 8 (chave local, fora do git).
+            // Assinatura definitiva na Etapa 8 (chave local, fora do git). Até lá, a de depuração.
             signingConfig = signingConfigs.getByName("debug")
-            ndk { abiFilters.clear(); abiFilters += "armeabi-v7a" }
+            // Central: somente ARM32. `-PemuladorX86` inclui x86_64 para testar o APK otimizado no emulador.
+            ndk {
+                abiFilters += "armeabi-v7a"
+                if (project.hasProperty("emuladorX86")) abiFilters += "x86_64"
+            }
         }
     }
 

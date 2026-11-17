@@ -133,7 +133,13 @@ class Mp4ReaderTest {
                 if (info.channels != ch.toInt()) add("canais ${info.channels}≠$ch")
                 if (bits != null && info.isLossless && info.bitsPerSample != bits) add("bits ${info.bitsPerSample}≠$bits")
                 if (kotlin.math.abs(info.durationMs / 1000.0 - dur) > 1.0) add("duração ${info.durationMs}ms≠${dur}s")
-                if (info.title.isNullOrBlank()) add("sem título")
+                if (info.title.isNullOrBlank() && info.isLossless) add("sem título")
+                val packets = Regex("""audio packets: (\d+)""").find(af)?.groupValues?.get(1)?.toInt()
+                val audioBytes = Regex("""audio bytes: (\d+)""").find(af)?.groupValues?.get(1)?.toLong()
+                val table = FileSource(f).use { Mp4Reader.readSampleTable(it) }
+                if (packets != null && table.count != packets) add("pacotes ${table.count}≠$packets")
+                if (audioBytes != null && table.sizes.sumOf { it.toLong() } != audioBytes) add("bytes de áudio ≠ $audioBytes")
+                if (table.offsets.indices.any { table.offsets[it] + table.sizes[it] > f.length() }) add("pacote fora do arquivo")
             }
             if (problems.isNotEmpty()) failures += "${f.path}: ${problems.joinToString()}"
             val key = "${info.codec} ${info.bitsPerSample ?: "-"}bit ${info.sampleRate}Hz"

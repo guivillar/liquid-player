@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tela de teste da Etapa 3 (motor de áudio + diagnóstico). A interface final vem na Etapa 6. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_app"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <!-- Navegador de arquivos -->
+    <LinearLayout
+        android:layout_width="360dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/panel_glass"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/btnVolumes" style="@style/GlassButton" android:text="Volumes" />
+            <Button android:id="@+id/btnUp" style="@style/GlassButton" android:text="↑ Voltar" />
+            <Button android:id="@+id/btnPermission" style="@style/GlassButton" android:text="Permitir" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtPath"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="start"
+            android:paddingVertical="6dp"
+            android:singleLine="true"
+            android:textColor="#99FFFFFF"
+            android:textSize="13sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- Reprodução -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/txtTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="Nenhuma música"
+            android:textColor="#FFF5F5F7"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtArtist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="#B3FFFFFF"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/txtFormat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#FFFA2D48"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/txtEngine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#99FFFFFF"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/txtElapsed" style="@style/TimeText" android:text="00:00" />
+            <SeekBar
+                android:id="@+id/seek"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:progressTint="#FFF5F5F7"
+                android:thumbTint="#FFF5F5F7" />
+            <TextView android:id="@+id/txtRemaining" style="@style/TimeText" android:text="-00:00" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton android:id="@+id/btnPrev" style="@style/ControlButton" android:contentDescription="Anterior" android:src="@drawable/ic_prev" />
+            <ImageButton android:id="@+id/btnRew" style="@style/ControlButton" android:contentDescription="Voltar 10 segundos" android:src="@drawable/ic_rew" />
+            <ImageButton android:id="@+id/btnPlay" style="@style/ControlButton" android:layout_width="84dp" android:layout_height="84dp" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" />
+            <ImageButton android:id="@+id/btnFwd" style="@style/ControlButton" android:contentDescription="Avançar 10 segundos" android:src="@drawable/ic_fwd" />
+            <ImageButton android:id="@+id/btnNext" style="@style/ControlButton" android:contentDescription="Próxima" android:src="@drawable/ic_next" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/btnDecoder" style="@style/GlassButton" android:text="Decodificador" />
+            <Button android:id="@+id/btnVerify" style="@style/GlassButton" android:text="Verificar MD5" />
+            <Button android:id="@+id/btnDiag" style="@style/GlassButton" android:text="Diagnóstico" />
+            <Button android:id="@+id/btnFullTest" style="@style/GlassButton" android:text="Teste completo" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/logScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/panel_glass"
+            android:padding="8dp">
+
+            <TextView
+                android:id="@+id/txtLog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="#CCFFFFFF"
+                android:textIsSelectable="true"
+                android:textSize="11sp" />
+        </ScrollView>
+    </LinearLayout>
+
+    <!-- Capa -->
+    <ImageView
+        android:id="@+id/imgCover"
+        android:layout_width="300dp"
+        android:layout_height="300dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="12dp"
+        android:adjustViewBounds="true"
+        android:background="@drawable/cover_placeholder"
+        android:contentDescription="Capa do álbum"
+        android:scaleType="fitCenter" />
+</LinearLayout>
