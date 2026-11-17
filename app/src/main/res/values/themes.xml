@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_deep">#FF07080C</color>
+    <color name="text_primary">#FFF5F5F7</color>
+
+    <style name="Theme.Liquid" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/bg_deep</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:colorAccent">#FFFA2D48</item>
+    </style>
+</resources>

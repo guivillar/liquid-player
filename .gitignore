@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+# Código-fonte de terceiros baixado pelos scripts em tools/ (não versionado).
+third_party/
+# Bibliotecas FFmpeg compiladas e link para o código-fonte.
+decoder-ffmpeg/src/main/jni/ffmpeg
+# APKs de entrega ficam em dist/ (versionados à parte, se desejado).
+dist/
