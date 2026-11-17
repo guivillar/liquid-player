@@ -88,6 +88,14 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
         conn = PlayerConnection(this) { c -> c.addListener(playerListener); updateMini(c) }
 
+        // Em telas baixas o título sai do menu lateral para caberem os botões grandes.
+        b.railTitle.visibility = if (resources.getBoolean(R.bool.rail_title)) View.VISIBLE else View.GONE
+        // Ícones do menu lateral no tamanho dos botões (os vetores têm 24 dp).
+        val tabIcon = resources.getDimensionPixelSize(R.dimen.tab_icon)
+        for (tv in listOf(b.tabPlaylists, b.tabFolders, b.tabTools)) {
+            tv.compoundDrawablesRelative[0]?.let { d -> d.setBounds(0, 0, tabIcon, tabIcon); tv.setCompoundDrawablesRelative(d, null, null, null) }
+        }
+
         b.list.layoutManager = LinearLayoutManager(this)
         b.list.adapter = adapter
         roundCorners(b.miniCover, 10f)

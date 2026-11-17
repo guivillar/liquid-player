@@ -33,6 +33,7 @@
             android:padding="8dp">
 
             <TextView
+                android:id="@+id/railTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="8dp"
@@ -94,12 +95,12 @@
 
                 <ImageButton
                     android:id="@+id/btnBack"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="@dimen/back_btn"
+                    android:layout_height="@dimen/back_btn"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/icon_btn_bg"
                     android:contentDescription="Voltar"
-                    android:padding="11dp"
+                    android:padding="14dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_back"
                     android:visibility="gone" />
@@ -133,6 +134,8 @@
                 <Button
                     android:id="@+id/btnShuffleAll"
                     style="@style/GlassButton"
+                    android:layout_height="match_parent"
+                    android:layout_marginVertical="2dp"
                     android:drawableStart="@drawable/ic_shuffle"
                     android:text="Aleatório"
                     android:visibility="gone" />
@@ -140,6 +143,8 @@
                 <Button
                     android:id="@+id/btnPlayAll"
                     style="@style/GlassButton"
+                    android:layout_height="match_parent"
+                    android:layout_marginVertical="2dp"
                     android:drawableStart="@drawable/ic_play_small"
                     android:text="Tocar"
                     android:visibility="gone" />
@@ -362,13 +367,13 @@
                         android:id="@+id/miniProgress"
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
-                        android:layout_height="3dp"
-                        android:layout_marginTop="5dp"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="6dp"
                         android:max="1000"
                         android:progressDrawable="@drawable/mini_progress" />
                 </LinearLayout>
 
-                <ImageButton android:id="@+id/miniPrev" style="@style/MiniButton" android:layout_marginStart="8dp" android:contentDescription="Anterior" android:src="@drawable/ic_prev" />
+                <ImageButton android:id="@+id/miniPrev" style="@style/MiniButton" android:layout_marginStart="10dp" android:contentDescription="Anterior" android:src="@drawable/ic_prev" />
                 <ImageButton android:id="@+id/miniPlay" style="@style/MiniButton" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" />
                 <ImageButton android:id="@+id/miniNext" style="@style/MiniButton" android:contentDescription="Próxima" android:src="@drawable/ic_next" />
             </LinearLayout>

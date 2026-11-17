@@ -2,24 +2,34 @@
 <!-- Telas com 400 dp ou mais de altura (ex.: 1280×480 em 160 dpi). -->
 <resources>
     <dimen name="screen_pad">14dp</dimen>
-    <dimen name="rail_width">190dp</dimen>
-    <dimen name="tab_height">58dp</dimen>
-    <dimen name="row_height">64dp</dimen>
-    <dimen name="header_height">60dp</dimen>
-    <dimen name="mini_height">76dp</dimen>
-    <dimen name="mini_cover">58dp</dimen>
-    <dimen name="text_tab">17sp</dimen>
-    <dimen name="text_row">18sp</dimen>
-    <dimen name="text_row_sub">14sp</dimen>
-    <dimen name="text_header">24sp</dimen>
+    <dimen name="rail_width">230dp</dimen>
+    <dimen name="tab_height">74dp</dimen>
+    <dimen name="tab_icon">32dp</dimen>
+    <dimen name="row_height">74dp</dimen>
+    <dimen name="row_icon">44dp</dimen>
+    <dimen name="header_height">72dp</dimen>
+    <dimen name="back_btn">68dp</dimen>
+    <dimen name="btn_height">66dp</dimen>
+    <dimen name="btn_text">19sp</dimen>
+    <dimen name="mini_height">92dp</dimen>
+    <dimen name="mini_cover">72dp</dimen>
+    <dimen name="mini_btn">84dp</dimen>
+    <dimen name="mini_btn_pad">18dp</dimen>
+    <dimen name="text_tab">21sp</dimen>
+    <dimen name="text_row">20sp</dimen>
+    <dimen name="text_row_sub">16sp</dimen>
+    <dimen name="text_header">26sp</dimen>
 
-    <dimen name="player_pad">26dp</dimen>
-    <dimen name="player_gap">40dp</dimen>
-    <dimen name="player_topbar">48dp</dimen>
-    <dimen name="player_title">32sp</dimen>
-    <dimen name="player_artist">22sp</dimen>
-    <dimen name="player_album">17sp</dimen>
-    <dimen name="ctrl_size">68dp</dimen>
-    <dimen name="ctrl_play">92dp</dimen>
-    <dimen name="ctrl_pad">15dp</dimen>
+    <dimen name="player_pad">22dp</dimen>
+    <dimen name="player_gap">36dp</dimen>
+    <dimen name="player_topbar">64dp</dimen>
+    <dimen name="player_title">34sp</dimen>
+    <dimen name="player_artist">23sp</dimen>
+    <dimen name="player_album">18sp</dimen>
+    <dimen name="seek_height">56dp</dimen>
+    <dimen name="time_text">18sp</dimen>
+    <dimen name="ctrl_size">96dp</dimen>
+    <dimen name="ctrl_play">124dp</dimen>
+    <dimen name="ctrl_pad">20dp</dimen>
+    <bool name="rail_title">true</bool>
 </resources>

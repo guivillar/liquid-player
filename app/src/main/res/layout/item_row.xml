@@ -8,8 +8,8 @@
     android:paddingHorizontal="12dp">
 
     <FrameLayout
-        android:layout_width="34dp"
-        android:layout_height="34dp">
+        android:layout_width="@dimen/row_icon"
+        android:layout_height="@dimen/row_icon">
 
         <ImageView
             android:id="@+id/icon"
@@ -26,7 +26,7 @@
             android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:textColor="@color/text_tertiary"
-            android:textSize="14sp" />
+            android:textSize="@dimen/text_row_sub" />
     </FrameLayout>
 
     <LinearLayout
@@ -62,5 +62,5 @@
         android:layout_marginStart="12dp"
         android:fontFeatureSettings="tnum"
         android:textColor="@color/text_tertiary"
-        android:textSize="14sp" />
+        android:textSize="@dimen/text_row_sub" />
 </LinearLayout>

@@ -1,5 +1,10 @@
 # Versão 0.4.0: acesso ao pendrive, tela inicial e player em tela cheia
 
+> **0.4.1 (17/11/2026):** depois do teste na central, botões e áreas de toque maiores para uso no
+> carro. Player: controles de 96 dp e play de 124 dp (em 160 dpi). Barra de busca mais alta, com o
+> tempo dos dois lados. Menu lateral, linhas das listas, mini player e botões "Tocar"/"Aleatório"
+> também ficaram maiores. Conferido no emulador em 160 e 240 dpi; ainda não testado na central.
+
 Data: 17/11/2026. APK: `dist/LiquidPlayer-0.4.0-armeabi-v7a.apk` (5,0 MB, somente ARM32).
 
 ## Por que a 0.3.0 não mostrava as músicas na central

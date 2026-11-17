@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Barra de progresso fina e arredondada. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@android:id/background" android:gravity="center_vertical|fill_horizontal" android:height="6dp">
-        <shape><corners android:radius="3dp" /><solid android:color="#33FFFFFF" /></shape>
+    <item android:id="@android:id/background" android:gravity="center_vertical|fill_horizontal" android:height="8dp">
+        <shape><corners android:radius="4dp" /><solid android:color="#33FFFFFF" /></shape>
     </item>
-    <item android:id="@android:id/progress" android:gravity="center_vertical|fill_horizontal" android:height="6dp">
-        <scale android:scaleWidth="100%"><shape><corners android:radius="3dp" /><solid android:color="#FFF5F5F7" /></shape></scale>
+    <item android:id="@android:id/progress" android:gravity="center_vertical|fill_horizontal" android:height="8dp">
+        <scale android:scaleWidth="100%"><shape><corners android:radius="4dp" /><solid android:color="#FFF5F5F7" /></shape></scale>
     </item>
 </layer-list>

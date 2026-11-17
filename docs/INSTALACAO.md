@@ -1,10 +1,10 @@
-# Instalação e uso na central (versão 0.4.0)
+# Instalação e uso na central (versão 0.4.1)
 
 ## Instalar (por cima da versão anterior)
 
-1. Copie `dist/LiquidPlayer-0.4.0-armeabi-v7a.apk` para o pendrive.
+1. Copie `dist/LiquidPlayer-0.4.1-armeabi-v7a.apk` para o pendrive.
 2. Na central, abra o pendrive num gerenciador de arquivos e toque no APK. Como a assinatura é a
-   mesma da 0.3.0, ele atualiza o app sem apagar nada.
+   mesma das versões anteriores, ele atualiza o app sem apagar nada.
 3. Se o Android pedir, permita "instalar apps desconhecidos" para o gerenciador de arquivos.
 4. Abra o **Liquid Player**.
 
