@@ -88,7 +88,7 @@ class FullTest(
         player.stop()
 
         sb.appendLine("\n== Teclas e botões de mídia recebidos nesta sessão")
-        if (keyLog.isEmpty()) sb.appendLine("(nenhum — aperte os botões do volante com o app aberto e gere o relatório de novo)")
+        if (keyLog.isEmpty()) sb.appendLine("(nenhuma tecla recebida)")
         keyLog.forEach { sb.appendLine("  $it") }
 
         // 5. Gravação

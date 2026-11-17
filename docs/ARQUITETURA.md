@@ -3,6 +3,11 @@
 Player de música local para central multimídia Android 11, ARM32 (`armeabi-v7a`), tela 1280×480,
 2 GB de RAM. Biblioteca em M4A/ALAC (16/44,1 até 24/192) num pendrive FAT32.
 
+**Hardware:** central Android genérica instalada no lugar do rádio original, **sem botões no
+volante**. Os controles de mídia do Android (sessão de mídia, notificação) continuam sendo
+implementados para Bluetooth, notificação e eventuais botões do painel, mas não há integração
+com volante a fazer.
+
 ## Plataforma
 
 | Item | Decisão | Motivo |

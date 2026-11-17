@@ -22,8 +22,9 @@ ao app. Se a central não abrir essa tela, anote a mensagem que aparece na área
 
 ## Teste completo (gera o relatório)
 
-1. Com o app aberto, aperte uma vez cada botão de mídia do volante (próxima, anterior, play,
-   volume). Cada tecla recebida aparece na área de texto.
+1. (Opcional) A central não tem botões no volante. Se tiver botões físicos ou botão giratório no
+   próprio painel, aperte cada um uma vez com o app aberto; cada tecla recebida aparece na área
+   de texto e entra no relatório.
 2. Navegue até a **raiz do pendrive** e toque em **Teste completo**. Ele lê todas as músicas,
    decodifica um arquivo de cada formato por inteiro (o de 24/192 é o mais demorado) e toca
    trechos de cada um. Pode levar de 5 a 20 minutos; o andamento aparece na tela.

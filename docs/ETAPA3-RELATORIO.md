@@ -73,4 +73,4 @@ Pendente. O botão **Teste completo** do app repete os testes da seção 2 na ce
 - a velocidade real de decodificação de cada formato (crítico para 24/192);
 - a taxa nativa da saída de áudio e a densidade da tela;
 - onde e como o pendrive é montado;
-- quais teclas os botões do volante enviam.
+- quais teclas chegam ao app, se o painel tiver botões físicos (a central não tem botões no volante).
