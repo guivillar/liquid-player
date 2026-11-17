@@ -1,0 +1,26 @@
+# Liquid Player
+
+Player de música para central multimídia Android genérica (Android 11, ARM32, tela 1280×480),
+focado em ALAC (16/44,1 até 24/192) decodificado sem perdas pelo FFmpeg, com as músicas e
+playlists M3U/M3U8 num pendrive.
+
+- Instalação e uso na central: [docs/INSTALACAO.md](docs/INSTALACAO.md)
+- Decisões técnicas: [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
+- Resultados de testes: [docs/ETAPA3-RELATORIO.md](docs/ETAPA3-RELATORIO.md) e
+  [docs/VERSAO-0.4.0.md](docs/VERSAO-0.4.0.md)
+- APKs prontos: aba **Releases** do repositório.
+
+## Compilar
+
+Os scripts em `tools/` baixam o JDK e as ferramentas do Android e compilam o FFmpeg. Nada disso fica no
+repositório:
+
+```bash
+tools/baixar-ferramentas.sh
+tools/compilar-ffmpeg.sh
+./gradlew assembleRelease
+```
+
+O APK é assinado com `keystore/liquidplayer.keystore`, a mesma chave das versões já instaladas
+na central. Com ela, uma versão nova instala por cima da anterior sem perder permissões nem a
+fila salva.
