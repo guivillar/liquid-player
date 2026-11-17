@@ -1,40 +1,44 @@
 package app.liquidplayer.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.SeekBar
-import android.widget.TextView
+import android.widget.Button
 import android.widget.Toast
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.MediaSession
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import app.liquidplayer.BuildConfig
 import app.liquidplayer.R
 import app.liquidplayer.audioengine.AudioEngine
 import app.liquidplayer.audioengine.DecodeVerifier
 import app.liquidplayer.databinding.ActivityMainBinding
 import app.liquidplayer.diagnostics.DeviceDiagnostics
 import app.liquidplayer.diagnostics.FullTest
-import app.liquidplayer.metadata.AudioFileInfo
-import app.liquidplayer.metadata.FileSource
-import app.liquidplayer.metadata.Mp4Reader
+import app.liquidplayer.diagnostics.Reports
+import app.liquidplayer.library.BaseRoot
+import app.liquidplayer.library.FileRoot
+import app.liquidplayer.library.MediaRoot
+import app.liquidplayer.library.Node
+import app.liquidplayer.library.PfdSource
+import app.liquidplayer.library.Sources
+import app.liquidplayer.library.readBytes
+import app.liquidplayer.player.Engine
+import app.liquidplayer.player.Tracks
+import app.liquidplayer.playlist.M3u
+import app.liquidplayer.usb.StorageProbe
 import app.liquidplayer.usb.StorageVolumes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,224 +49,168 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlin.random.Random
 
 /**
- * Tela de teste da Etapa 3: navegar até as músicas, tocar (com busca, avanço e retrocesso),
- * ver qual decodificador está em uso, verificar a decodificação por MD5 e gerar o relatório.
+ * Tela inicial: playlists do pendrive, navegação por pastas e ferramentas. Tocar uma música abre o
+ * player em tela cheia ([PlayerActivity]); a reprodução continua no serviço ao sair das telas.
  */
 @OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
 
+    private enum class Tab { PLAYLISTS, FOLDERS, TOOLS }
+
     private lateinit var b: ActivityMainBinding
     private val scope = MainScope()
-    private val status = AudioEngine.Status()
-    private lateinit var player: ExoPlayer
-    private var session: MediaSession? = null
-    private var preference = AudioEngine.DecoderPreference.AUTO
-    private val adapter = EntryAdapter { onEntryClicked(it) }
-    private var currentDir: File? = null
-    private var queue: List<File> = emptyList()
-    private val infos = HashMap<File, AudioFileInfo>()
-    private val keyLog = ArrayList<String>()
+    private lateinit var conn: PlayerConnection
+    private val adapter = RowAdapter(::onRowClick)
+
+    private var tab = Tab.PLAYLISTS
+    private var folder = ""
+    private var openPlaylist: Node? = null
+    private var shownTracks: List<Row.Track> = emptyList()
+    private var shownLabel: String? = null
+    private var candidates: List<Sources.Candidate> = emptyList()
+    private var scanning = false
+    private var loadJob: Job? = null
     private var busy: Job? = null
-    private var userSeeking = false
+    private var miniUri: String? = null
+
+    private val pickTree = registerForActivityResult(ActivityResultContracts.StartActivityForResult(), ::onTreePicked)
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = updateMini(player)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
-        preference = AudioEngine.DecoderPreference.values()[getPreferences(MODE_PRIVATE).getInt("decoder", 0)]
-        buildPlayer()
+        conn = PlayerConnection(this) { c -> c.addListener(playerListener); updateMini(c) }
 
         b.list.layoutManager = LinearLayoutManager(this)
         b.list.adapter = adapter
-        b.btnVolumes.setOnClickListener { showVolumes() }
-        b.btnUp.setOnClickListener { currentDir?.parentFile?.let { if (it.canRead()) openDir(it) else showVolumes() } ?: showVolumes() }
-        b.btnPermission.setOnClickListener { requestFileAccess() }
-        b.btnPlay.setOnClickListener { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) player.seekTo(0); player.play() } }
-        b.btnPrev.setOnClickListener { if (player.currentPosition > 3_000) player.seekTo(0) else player.seekToPreviousMediaItem() }
-        b.btnNext.setOnClickListener { player.seekToNextMediaItem() }
-        b.btnRew.setOnClickListener { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }
-        b.btnFwd.setOnClickListener { player.seekTo(player.currentPosition + 10_000) }
-        b.btnDecoder.setOnClickListener { toggleDecoder() }
-        b.btnVerify.setOnClickListener { verifyCurrent() }
+        roundCorners(b.miniCover, 10f)
+
+        b.tabPlaylists.setOnClickListener { selectTab(Tab.PLAYLISTS, reset = tab == Tab.PLAYLISTS) }
+        b.tabFolders.setOnClickListener { selectTab(Tab.FOLDERS, reset = tab == Tab.FOLDERS) }
+        b.tabTools.setOnClickListener { selectTab(Tab.TOOLS) }
+        b.btnBack.setOnClickListener { goBack() }
+        b.btnPlayAll.setOnClickListener { playShown(null, shuffle = false) }
+        b.btnShuffleAll.setOnClickListener { playShown(null, shuffle = true) }
+
+        b.mini.setOnClickListener { openPlayer() }
+        b.miniPlay.setOnClickListener { conn.controller?.let(Controls::playPause) }
+        b.miniNext.setOnClickListener { conn.controller?.let(Controls::next) }
+        b.miniPrev.setOnClickListener { conn.controller?.let(Controls::previous) }
+
+        b.setupPermission.setOnClickListener { requestAccess() }
+        b.btnPermission.setOnClickListener { requestAccess() }
+        b.setupPick.setOnClickListener { pickUsb() }
+        b.btnPickUsb.setOnClickListener { pickUsb() }
+        b.setupRetry.setOnClickListener { refreshSources() }
+        b.btnRescan.setOnClickListener { refreshSources() }
+        b.setupDiag.setOnClickListener { selectTab(Tab.TOOLS); runDiagnostics() }
         b.btnDiag.setOnClickListener { runDiagnostics() }
         b.btnFullTest.setOnClickListener { runFullTest() }
-        b.seek.max = 1000
-        b.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                if (fromUser) updateTimes(player.duration * p / 1000)
-            }
-            override fun onStartTrackingTouch(s: SeekBar) { userSeeking = true }
-            override fun onStopTrackingTouch(s: SeekBar) {
-                userSeeking = false
-                if (player.duration > 0) player.seekTo(player.duration * s.progress / 1000)
-            }
-        })
+        b.btnVerify.setOnClickListener { verifyCurrent() }
+        b.btnDecoder.setOnClickListener { toggleDecoder() }
         updateDecoderButton()
-        showVolumes()
-        startProgressLoop()
-        log("Pronto. Escolha o pendrive em \"Volumes\". " + if (!StorageVolumes.hasFileAccess(this)) "Antes, toque em \"Permitir\" para liberar o acesso aos arquivos." else "")
 
-        // Só na versão de depuração: `am start ... --es autotest /pasta` roda o teste completo
-        // sem tocar na tela (usado nos testes automatizados no emulador).
-        if (app.liquidplayer.BuildConfig.DEBUG) intent.getStringExtra("autotest")?.let { path ->
-            openDir(File(path)); runFullTest()
+        // Primeira abertura: pede a permissão de leitura de arquivos (diálogo padrão do Android).
+        val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        if (!StorageVolumes.hasReadPermission(this) && !prefs.getBoolean("pediu_leitura", false)) {
+            prefs.edit().putBoolean("pediu_leitura", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_READ)
         }
+
+        selectTab(Tab.PLAYLISTS)
+        refreshSources()
+        startMiniLoop()
+
+        // Só na versão de depuração (emulador): `--es pick_doc VOLUME:pasta` abre o seletor já na pasta;
+        // `--es autotest /pasta` roda o teste completo.
+        if (BuildConfig.DEBUG) intent.getStringExtra("pick_doc")?.let { pickUsb(it) }
+        if (BuildConfig.DEBUG) intent.getStringExtra("autotest")?.let { path ->
+            Sources.current = FileRoot(File(path), path)
+            selectTab(Tab.TOOLS)
+            runFullTest()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Ao voltar das configurações de permissão ou do seletor, tenta de novo.
+        if (Sources.current == null && !scanning) refreshSources()
     }
 
     override fun onDestroy() {
         scope.cancel()
-        session?.release()
-        player.release()
         super.onDestroy()
     }
 
-    // --- Player ----------------------------------------------------------------------------
+    // --- Fonte (pendrive) ---------------------------------------------------------------------
 
-    private fun buildPlayer() {
-        if (::player.isInitialized) { session?.release(); player.release() }
-        player = AudioEngine.createPlayer(this, preference, status)
-        player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                b.btnPlay.setImageResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
-            }
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { showNowPlaying() }
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                log("ERRO de reprodução: ${error.errorCodeName} — ${error.cause ?: error.message}")
-            }
-        })
-        session = MediaSession.Builder(this, player)
-            .setId("teste-" + System.nanoTime())
-            .setCallback(object : MediaSession.Callback {
-                override fun onMediaButtonEvent(s: MediaSession, c: MediaSession.ControllerInfo, intent: Intent): Boolean {
-                    @Suppress("DEPRECATION")
-                    val ev = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
-                    if (ev?.action == KeyEvent.ACTION_DOWN) recordKey("sessão de mídia", ev)
-                    return super.onMediaButtonEvent(s, c, intent)
-                }
-            })
-            .build()
-    }
-
-    private fun playFrom(file: File) {
-        val dirFiles = adapter.entries.mapNotNull { (it as? Entry.Track)?.file }
-        queue = dirFiles.ifEmpty { listOf(file) }
-        val items = queue.map { f ->
-            val i = infos[f]
-            MediaItem.Builder().setUri(Uri.fromFile(f)).setMediaId(f.path).setMediaMetadata(
-                MediaMetadata.Builder().setTitle(i?.title ?: f.nameWithoutExtension).setArtist(i?.artist).setAlbumTitle(i?.album).build(),
-            ).build()
-        }
-        player.setMediaItems(items, queue.indexOf(file).coerceAtLeast(0), 0)
-        player.prepare()
-        player.play()
-    }
-
-    private fun currentFile(): File? = player.currentMediaItem?.mediaId?.let(::File)
-
-    private fun showNowPlaying() {
-        val f = currentFile() ?: return
-        val info = infos[f] ?: try { Mp4Reader.read(f).also { infos[f] = it } } catch (e: Exception) { null }
-        b.txtTitle.text = info?.title ?: f.nameWithoutExtension
-        b.txtArtist.text = listOfNotNull(info?.artist, info?.album).joinToString(" — ")
-        b.txtFormat.text = info?.let { describe(it) } ?: "formato desconhecido"
+    private fun refreshSources(then: (() -> Unit)? = null) {
+        scanning = true
+        if (tab != Tab.TOOLS) showMessage(null, loading = true)
         scope.launch {
-            val bmp = withContext(Dispatchers.IO) { info?.picture?.let { loadCover(f, info) } }
-            if (currentFile() == f) {
-                if (bmp != null) b.imgCover.setImageBitmap(bmp) else b.imgCover.setImageDrawable(null)
+            val (found, chosen) = withContext(Dispatchers.IO) {
+                val c = Sources.detect(this@MainActivity)
+                c to Sources.choose(this@MainActivity, c)
             }
+            scanning = false
+            candidates = found
+            val changed = Sources.current?.id != chosen?.root?.id
+            Sources.current = chosen?.root
+            if (changed) { folder = ""; openPlaylist = null }
+            renderSourceInfo()
+            selectTab(tab)
+            then?.invoke()
         }
     }
 
-    private fun loadCover(f: File, info: AudioFileInfo): Bitmap? = try {
-        val bytes = FileSource(f).use { Mp4Reader.readPicture(it, info.picture!!) }
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-        val target = (300 * resources.displayMetrics.density).toInt()
-        var sample = 1
-        while (o.outWidth / (sample * 2) >= target && o.outHeight / (sample * 2) >= target) sample *= 2
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-    } catch (e: Exception) { null }
-
-    private fun startProgressLoop() = scope.launch {
-        while (isActive) {
-            val d = player.duration
-            if (!userSeeking && d > 0) {
-                b.seek.progress = (player.currentPosition * 1000 / d).toInt()
-                updateTimes(player.currentPosition)
-            }
-            b.txtEngine.text = "Decodificador: ${status.decoderName ?: "-"}  •  Entrada: ${status.inputDescription()}\n" +
-                "Saída: ${status.outputDescription()}  •  underruns: ${status.underruns}  •  modo: ${preference.label}"
-            delay(500)
+    private fun renderSourceInfo() {
+        val r = Sources.current
+        b.txtSource.text = r?.let { "${it.label}\n${it.kind.label}" } ?: "pendrive não encontrado"
+        b.txtSourceInfo.text = r?.let { "Lendo de: ${it.label} — ${it.kind.label}" }
+            ?: "Nenhuma forma de leitura funcionou ainda. Toque em \"Permitir acesso\" e, se continuar assim, em \"Escolher pendrive\"."
+        b.sourcesList.removeAllViews()
+        if (candidates.isEmpty()) {
+            b.sourcesList.addView(sourceButton("Nenhum volume externo encontrado", null))
+        }
+        for (c in candidates) {
+            val mark = if (c.root?.id == r?.id && r != null) "● " else if (c.usable) "○ " else "✕ "
+            b.sourcesList.addView(sourceButton("$mark${c.kind.label}: ${c.title}\n${c.detail}", c.takeIf { it.usable }))
         }
     }
 
-    private fun updateTimes(pos: Long) {
-        val d = player.duration.coerceAtLeast(0)
-        b.txtElapsed.text = mmss(pos)
-        b.txtRemaining.text = "-" + mmss((d - pos).coerceAtLeast(0))
-    }
-
-    private fun toggleDecoder() {
-        preference = AudioEngine.DecoderPreference.values()[(preference.ordinal + 1) % 2]
-        getPreferences(MODE_PRIVATE).edit().putInt("decoder", preference.ordinal).apply()
-        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
-        val idx = player.currentMediaItemIndex
-        val pos = player.currentPosition
-        val wasPlaying = player.isPlaying
-        status.decoderName = null; status.output = null
-        buildPlayer()
-        if (items.isNotEmpty()) {
-            player.setMediaItems(items, idx, pos); player.prepare(); if (wasPlaying) player.play()
-        }
-        updateDecoderButton()
-        log("Modo do decodificador: ${preference.label}")
-    }
-
-    private fun updateDecoderButton() {
-        b.btnDecoder.text = if (preference == AudioEngine.DecoderPreference.AUTO) "Dec.: Automático" else "Dec.: FFmpeg"
-    }
-
-    // --- Navegação --------------------------------------------------------------------------
-
-    private fun showVolumes() {
-        currentDir = null
-        b.txtPath.text = "Volumes de armazenamento"
-        adapter.submit(StorageVolumes.list(this).map { v ->
-            Entry.Folder(v.root, "${v.description}${if (v.removable) "  (removível)" else ""}", "${v.state}  ${v.root ?: "sem caminho"}")
-        })
-    }
-
-    private fun openDir(dir: File) {
-        if (!StorageVolumes.hasFileAccess(this)) { log("Sem acesso aos arquivos. Toque em \"Permitir\"."); return }
-        currentDir = dir
-        b.txtPath.text = dir.path
-        scope.launch {
-            val (folders, tracks) = withContext(Dispatchers.IO) {
-                val children = dir.listFiles()?.filter { !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() } ?: emptyList()
-                val folders = children.filter { it.isDirectory }.map { Entry.Folder(it, it.name, null) }
-                val tracks = children.filter { it.isFile && it.extension.equals("m4a", true) }.map { f ->
-                    val i = try { Mp4Reader.read(f).also { infos[f] = it } } catch (e: Exception) { null }
-                    Entry.Track(f, i?.title ?: f.nameWithoutExtension, i?.let { describe(it) } ?: "não foi possível ler")
-                }
-                folders to tracks
-            }
-            if (currentDir == dir) adapter.submit(folders + tracks)
+    private fun sourceButton(text: String, c: Sources.Candidate?) = Button(this, null, 0, R.style.GlassButton).apply {
+        this.text = text
+        gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        textSize = 13f
+        isAllCaps = false
+        isEnabled = c != null
+        setPadding(28, 14, 28, 14)
+        layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { setMargins(0, 6, 0, 0) }
+        setOnClickListener {
+            c?.root ?: return@setOnClickListener
+            Sources.save(this@MainActivity, c.id)
+            Sources.current = c.root
+            folder = ""; openPlaylist = null
+            renderSourceInfo()
+            selectTab(Tab.PLAYLISTS)
         }
     }
 
-    private fun onEntryClicked(e: Entry) = when (e) {
-        is Entry.Folder -> e.dir?.let { openDir(it) } ?: log("Este volume não informa caminho.")
-        is Entry.Track -> playFrom(e.file)
-    }
-
-    private fun requestFileAccess() {
-        if (StorageVolumes.hasFileAccess(this)) { log("O acesso aos arquivos já está liberado."); return }
-        if (Build.VERSION.SDK_INT >= 30) {
+    private fun requestAccess() {
+        if (!StorageVolumes.hasReadPermission(this)) {
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_ACCESS)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
             } catch (e: Exception) {
@@ -270,111 +218,403 @@ class MainActivity : AppCompatActivity() {
                     log("Esta central não abriu a tela de \"Acesso a todos os arquivos\": $e2")
                 }
             }
-        } else {
-            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
+            return
+        }
+        toast("As permissões de arquivos já estão concedidas.")
+        refreshSources()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshSources {
+            // Pela tela de permissões: se a leitura foi concedida e ainda falta o acesso total, segue.
+            if (requestCode == REQ_ACCESS && Sources.current == null && StorageVolumes.hasReadPermission(this) &&
+                Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()
+            ) requestAccess()
         }
     }
 
-    // --- Testes -----------------------------------------------------------------------------
+    /** Seletor de pastas do Android: o usuário escolhe a raiz do pendrive e autoriza o app. */
+    private fun pickUsb(initialDocId: String? = null) {
+        val usb = StorageVolumes.list(this).firstOrNull { !it.primary && it.mounted }
+        val intent = if (Build.VERSION.SDK_INT >= 29 && usb != null) usb.platform.createOpenDocumentTreeIntent()
+        else Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        if (initialDocId != null && Build.VERSION.SDK_INT >= 26) {
+            intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", initialDocId))
+        }
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+        )
+        try {
+            pickTree.launch(intent)
+            toast("Escolha o pendrive, toque em \"Usar esta pasta\" e depois em \"Permitir\".")
+        } catch (e: ActivityNotFoundException) {
+            log("Esta central não tem o seletor de pastas do Android ($e).")
+            toast("Esta central não tem o seletor de pastas do Android.")
+        }
+    }
 
-    private fun verifyCurrent() {
-        val f = currentFile() ?: run { log("Toque numa música primeiro."); return }
-        if (busy?.isActive == true) return
-        busy = scope.launch {
-            val info = infos[f] ?: withContext(Dispatchers.IO) { Mp4Reader.read(f) }
-            for (path in DecodeVerifier.Path.values()) {
-                log("Decodificando \"${f.name}\" com ${path.label}…")
-                val r = withContext(Dispatchers.Default) { DecodeVerifier.verify(f, path, info) }
-                if (r.ok) {
-                    log("${path.label}: MD5 ${r.md5}\n  ${r.decoderName}; ${r.outputDescription}\n  ${r.samplesPerChannel} amostras/canal (esperado ≈${r.expectedSamplesPerChannel}); ${r.decodeMs} ms = ${"%.1f".format(r.realtimeFactor)}× tempo real; limitadas=${r.clipped} inexatas=${r.inexact}")
-                } else {
-                    log("${path.label}: não decodificou — ${r.error}")
+    private fun onTreePicked(result: ActivityResult) {
+        val uri = result.data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e2: SecurityException) {
+                log("O Android não guardou a autorização da pasta: $e2")
+            }
+        }
+        Sources.save(this, "tree:$uri")
+        folder = ""; openPlaylist = null
+        log("Pasta autorizada: $uri")
+        refreshSources()
+    }
+
+    // --- Abas e listas ------------------------------------------------------------------------
+
+    private fun selectTab(t: Tab, reset: Boolean = false) {
+        tab = t
+        if (reset) { folder = ""; openPlaylist = null }
+        b.tabPlaylists.isSelected = t == Tab.PLAYLISTS
+        b.tabFolders.isSelected = t == Tab.FOLDERS
+        b.tabTools.isSelected = t == Tab.TOOLS
+        loadJob?.cancel()
+        if (t == Tab.TOOLS) {
+            header("Ferramentas", "pendrive, áudio e testes", back = false)
+            setPlayButtons(false)
+            showPanel(b.toolsPanel)
+            return
+        }
+        val root = Sources.current
+        if (root == null) {
+            if (scanning) showMessage(null, loading = true) else showSetup()
+            return
+        }
+        when (t) {
+            Tab.PLAYLISTS -> openPlaylist?.let { showPlaylist(root, it) } ?: showPlaylists(root)
+            Tab.FOLDERS -> showFolder(root, folder)
+            Tab.TOOLS -> {}
+        }
+    }
+
+    private fun showPlaylists(root: BaseRoot) {
+        loadJob?.cancel()
+        header("Playlists", root.label, back = false)
+        setPlayButtons(false)
+        showMessage(null, loading = true)
+        loadJob = scope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                playlistNodes(root).map { n ->
+                    val detail = try {
+                        val e = M3u.parse(M3u.decode(readBytes(n.uri)))
+                        val total = e.sumOf { (it.durationSec ?: 0).toLong() } * 1000
+                        "${e.size} músicas" + if (total > 0) " • ${Formats.totalTime(total)}" else ""
+                    } catch (ex: Exception) { "não abriu: ${ex.message}" }
+                    Row.Playlist(n, n.name.substringBeforeLast('.'), detail)
+                }
+            }
+            if (rows.isEmpty()) showMessage(
+                "Nenhuma playlist .m3u ou .m3u8 na raiz do pendrive.\nUse \"Pastas\" para navegar pelas músicas." +
+                    if (root.kind == MediaRoot.Kind.FILE && !StorageVolumes.hasAllFilesAccess() && Build.VERSION.SDK_INT >= 30)
+                        "\n\nSe o pendrive tem playlists, o Android pode estar escondendo esses arquivos: em Ferramentas, " +
+                            "toque em \"Permitir acesso\" (acesso a todos os arquivos) ou em \"Escolher pendrive\"."
+                    else "",
+            )
+            else showRows(rows)
+        }
+    }
+
+    /** Playlists na raiz e numa pasta "Playlists" (ou, na biblioteca do Android, em qualquer lugar). */
+    private fun playlistNodes(root: BaseRoot): List<Node> {
+        if (root.kind == MediaRoot.Kind.MEDIASTORE) return root.walkFiles().filter { it.isPlaylist }.sortedBy { it.name.lowercase() }.toList()
+        val top = root.list("")
+        val sub = top.firstOrNull { it.isDir && it.name.equals("playlists", true) }?.let { d ->
+            try { root.list(d.relPath) } catch (e: Exception) { emptyList() }
+        }.orEmpty()
+        return (top + sub).filter { it.isPlaylist }.sortedBy { it.name.lowercase() }
+    }
+
+    private fun showPlaylist(root: BaseRoot, node: Node) {
+        loadJob?.cancel()
+        openPlaylist = node
+        val name = node.name.substringBeforeLast('.')
+        header(name, "abrindo…", back = true)
+        setPlayButtons(false)
+        showMessage(null, loading = true)
+        loadJob = scope.launch {
+            val entries = try {
+                withContext(Dispatchers.IO) { M3u.parse(M3u.decode(readBytes(node.uri))) }
+            } catch (e: Exception) { showMessage("Não consegui abrir a playlist: ${e.message}"); return@launch }
+            val dir = node.relPath.substringBeforeLast('/', "")
+            val rows = entries.mapIndexed { i, e ->
+                Row.Track(i + 1, null, "", e.title ?: Formats.fileTitle(e.path), e.artist ?: "", (e.durationSec ?: 0) * 1000L,
+                    metaTitle = e.title, metaArtist = e.artist, pending = true)
+            }.toMutableList()
+            showRows(rows)
+            // Localiza cada música no pendrive (caminho relativo; tolerante a maiúsculas e acentos).
+            var missing = 0
+            for (i in entries.indices) {
+                val found = withContext(Dispatchers.IO) {
+                    M3u.candidates(entries[i].path, dir).firstNotNullOfOrNull { root.find(it) }
+                }
+                if (found == null) missing++
+                rows[i] = rows[i].copy(uri = found?.uri, relPath = found?.relPath ?: "", missing = found == null, pending = false)
+                if (i % 25 == 24 || i == entries.lastIndex) {
+                    adapter.submit(rows.toList())
+                    header(name, "${i + 1} de ${entries.size} localizadas…", back = true)
+                }
+            }
+            val total = entries.sumOf { (it.durationSec ?: 0).toLong() } * 1000
+            header(name, "${entries.size} músicas" + (if (total > 0) " • ${Formats.totalTime(total)}" else "") +
+                (if (missing == 1) " • 1 não encontrada" else if (missing > 1) " • $missing não encontradas" else ""), back = true)
+            shownTracks = rows.toList()
+            shownLabel = "Playlist $name"
+            setPlayButtons(rows.any { !it.missing })
+        }
+    }
+
+    private fun showFolder(root: BaseRoot, rel: String) {
+        loadJob?.cancel()
+        folder = rel
+        val title = if (rel.isEmpty()) root.label else rel.substringAfterLast('/')
+        header(title, if (rel.isEmpty()) "raiz do pendrive" else rel, back = rel.isNotEmpty())
+        setPlayButtons(false)
+        showMessage(null, loading = true)
+        loadJob = scope.launch {
+            val nodes = try { withContext(Dispatchers.IO) { root.list(rel) } } catch (e: Exception) {
+                showMessage("Não consegui ler esta pasta.\n${e.message}\n\nVeja \"Ferramentas\" → \"Diagnóstico\".")
+                return@launch
+            }
+            val dirs = nodes.filter { it.isDir }.map { Row.Folder(it.relPath, it.name) }
+            val lists = nodes.filter { it.isPlaylist }.map { Row.Playlist(it, it.name.substringBeforeLast('.'), "playlist") }
+            val tracks = nodes.filter { it.isAudio }.mapIndexed { i, n ->
+                Row.Track(i + 1, n.uri, n.relPath, n.title ?: n.name.substringBeforeLast('.'), n.artist ?: "", n.durationMs,
+                    metaTitle = n.title, metaArtist = n.artist, metaAlbum = n.album)
+            }.toMutableList()
+            val rows: List<Row> = dirs + lists + tracks
+            if (rows.isEmpty()) { showMessage("Pasta vazia."); return@launch }
+            showRows(rows)
+            shownTracks = tracks.toList()
+            shownLabel = "Pasta $title"
+            setPlayButtons(tracks.isNotEmpty())
+            // Tags (título, artista, formato) lidas em segundo plano, linha por linha.
+            val offset = dirs.size + lists.size
+            for (i in tracks.indices) {
+                val t = tracks[i]
+                val info = withContext(Dispatchers.IO) { t.uri?.let { TagCache.info(this@MainActivity, it) } } ?: continue
+                tracks[i] = t.copy(
+                    number = info.trackNumber ?: t.number,
+                    title = info.title ?: t.title,
+                    subtitle = listOfNotNull(info.artist, Formats.quality(info)).joinToString(" • "),
+                    durationMs = info.durationMs,
+                    metaTitle = info.title, metaArtist = info.artist, metaAlbum = info.album,
+                )
+                adapter.replace(offset + i, tracks[i])
+                shownTracks = tracks.toList()
+            }
+        }
+    }
+
+    private fun onRowClick(r: Row) {
+        val root = Sources.current ?: return
+        when (r) {
+            is Row.Folder -> showFolder(root, r.relPath)
+            is Row.Playlist -> {
+                if (tab != Tab.PLAYLISTS) { tab = Tab.PLAYLISTS; b.tabPlaylists.isSelected = true; b.tabFolders.isSelected = false }
+                showPlaylist(root, r.node)
+            }
+            is Row.Track -> if (r.missing || r.uri == null) toast(if (r.pending) "Localizando no pendrive…" else "Música não encontrada no pendrive.")
+            else playShown(r, shuffle = null)
+        }
+    }
+
+    private fun goBack(): Boolean = when {
+        tab == Tab.PLAYLISTS && openPlaylist != null -> { openPlaylist = null; selectTab(Tab.PLAYLISTS); true }
+        tab == Tab.FOLDERS && folder.isNotEmpty() -> { Sources.current?.let { showFolder(it, folder.substringBeforeLast('/', "")) }; true }
+        else -> false
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (!goBack()) moveTaskToBack(true)
+    }
+
+    // --- Reprodução --------------------------------------------------------------------------
+
+    /** Toca a lista mostrada: a partir de [start], ou do começo / de um ponto sorteado. */
+    private fun playShown(start: Row.Track?, shuffle: Boolean?) {
+        val c = conn.controller ?: run { toast("O player ainda está iniciando, tente de novo."); return }
+        val playable = shownTracks.filter { it.uri != null && !it.missing }
+        if (playable.isEmpty()) return
+        val items: List<MediaItem> = playable.map { Tracks.item(it.uri!!, it.relPath, it.metaTitle, it.metaArtist, it.metaAlbum) }
+        val index = when {
+            start != null -> playable.indexOfFirst { it.uri == start.uri }.coerceAtLeast(0)
+            shuffle == true -> Random.nextInt(items.size)
+            else -> 0
+        }
+        Engine.queueLabel = shownLabel
+        if (shuffle != null) c.shuffleModeEnabled = shuffle
+        c.setMediaItems(items, index, 0)
+        c.prepare()
+        c.play()
+        openPlayer()
+    }
+
+    private fun openPlayer() = startActivity(Intent(this, PlayerActivity::class.java))
+
+    private fun updateMini(p: Player) {
+        val item = p.currentMediaItem
+        b.mini.visibility = if (item == null) View.GONE else View.VISIBLE
+        b.miniPlay.setImageResource(if (p.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        item ?: return
+        val uri = Tracks.uriOf(item)
+        val md = p.mediaMetadata
+        b.miniTitle.text = md.title ?: uri?.let { TagCache.peek(it)?.title } ?: Formats.fileTitle(Tracks.relPathOf(item))
+        b.miniArtist.text = md.artist ?: uri?.let { TagCache.peek(it)?.artist } ?: ""
+        adapter.playingUri = uri?.toString()
+        if (uri != null && uri.toString() != miniUri) {
+            miniUri = uri.toString()
+            val size = resources.getDimensionPixelSize(R.dimen.mini_cover)
+            scope.launch {
+                val cover = withContext(Dispatchers.IO) { TagCache.cover(this@MainActivity, uri, size * 2) }
+                val back = withContext(Dispatchers.Default) { cover?.let(Backdrop::make) }
+                if (miniUri != uri.toString()) return@launch
+                if (cover != null) b.miniCover.setImageBitmap(cover) else b.miniCover.setImageDrawable(null)
+                Backdrop.crossfade(b.backdrop, Backdrop.drawable(b.backdrop, back))
+                if (b.miniTitle.text.isNullOrEmpty() || md.title == null) {
+                    TagCache.peek(uri)?.let { b.miniTitle.text = it.title ?: b.miniTitle.text; b.miniArtist.text = it.artist ?: "" }
                 }
             }
         }
     }
 
+    private fun startMiniLoop() = scope.launch {
+        while (isActive) {
+            conn.controller?.let { c ->
+                val d = c.duration.takeIf { it > 0 } ?: Tracks.uriOf(c.currentMediaItem)?.let { TagCache.peek(it)?.durationMs } ?: 0
+                b.miniProgress.progress = if (d > 0) (c.currentPosition * 1000 / d).toInt() else 0
+            }
+            delay(1000)
+        }
+    }
+
+    // --- Ferramentas -------------------------------------------------------------------------
+
+    private fun toggleDecoder() {
+        val next = AudioEngine.DecoderPreference.values()[(Engine.preference(this).ordinal + 1) % 2]
+        Engine.setPreference(this, next)
+        updateDecoderButton()
+        log("Ordem dos decodificadores: ${next.label}")
+    }
+
+    private fun updateDecoderButton() {
+        b.btnDecoder.text = if (Engine.preference(this) == AudioEngine.DecoderPreference.AUTO) "Decodificador: Automático" else "Decodificador: forçar FFmpeg"
+    }
+
+    private fun verifyCurrent() {
+        val uri = Tracks.uriOf(conn.controller?.currentMediaItem) ?: run { log("Toque numa música primeiro."); return }
+        if (busy?.isActive == true) return
+        busy = scope.launch {
+            val info = withContext(Dispatchers.IO) { TagCache.info(this@MainActivity, uri) }
+                ?: run { log("Não consegui ler o formato desta música (só M4A/MP4)."); return@launch }
+            for (path in DecodeVerifier.Path.values()) {
+                log("Decodificando com ${path.label}…")
+                val r = withContext(Dispatchers.Default) { DecodeVerifier.verify({ PfdSource.open(this@MainActivity, uri) }, path, info) }
+                if (r.ok) log("${path.label}: MD5 ${r.md5}\n  ${r.decoderName}; ${r.outputDescription}\n  ${r.samplesPerChannel} amostras/canal (esperado ≈${r.expectedSamplesPerChannel}); ${r.decodeMs} ms = ${"%.1f".format(r.realtimeFactor)}× tempo real; limitadas=${r.clipped} inexatas=${r.inexact}")
+                else log("${path.label}: não decodificou — ${r.error}")
+            }
+        }
+    }
+
     private fun runDiagnostics() {
-        scope.launch {
-            val text = withContext(Dispatchers.Default) { DeviceDiagnostics.report(this@MainActivity) }
+        if (busy?.isActive == true) return
+        busy = scope.launch {
+            log("Gerando diagnóstico…")
+            val text = withContext(Dispatchers.IO) {
+                val found = Sources.detect(this@MainActivity)
+                DeviceDiagnostics.report(this@MainActivity) + "\n" + StorageProbe.report(this@MainActivity, found)
+            }
             log(text)
+            val where = withContext(Dispatchers.IO) {
+                Reports.save(this@MainActivity, Sources.current, "LiquidPlayer-diagnostico-${Reports.stamp()}.txt", text)
+            }
+            log("Diagnóstico gravado em: $where")
+            toast("Diagnóstico gravado em: $where")
         }
     }
 
     private fun runFullTest() {
-        val dir = currentDir ?: run { log("Abra a pasta das músicas (ex.: o pendrive) e toque em \"Teste completo\"."); return }
+        val root = Sources.current ?: run { log("Nenhum pendrive em uso. Veja \"Formas de leitura\" acima."); return }
         if (busy?.isActive == true) return
+        conn.controller?.pause()
         busy = scope.launch {
-            log("Teste completo em $dir — pode levar alguns minutos.")
-            val report = FullTest(this@MainActivity, dir, player, status) { log(it) }.run(keyLog.toList())
-            log("Relatório gravado em: ${report.path}")
-            Toast.makeText(this@MainActivity, "Relatório: ${report.name}", Toast.LENGTH_LONG).show()
+            log("Teste completo em ${root.label} (${root.kind.label}). Pode levar de 5 a 20 minutos.")
+            val where = try { FullTest(this@MainActivity, root) { log(it) }.run() } catch (e: Exception) { log("Teste interrompido: $e"); return@launch }
+            log("Relatório gravado em: $where")
+            toast("Relatório gravado em: $where")
         }
     }
 
-    // --- Teclas (volante, painel) ------------------------------------------------------------
+    // --- Teclas (painel) ---------------------------------------------------------------------
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) recordKey("tela", event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_BACK) log("Tecla: " + Engine.recordKey("tela inicial", event))
         return super.dispatchKeyEvent(event)
     }
 
-    private fun recordKey(source: String, ev: KeyEvent) {
-        val line = "${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())} [$source] ${KeyEvent.keyCodeToString(ev.keyCode)} (código ${ev.keyCode}, scan ${ev.scanCode}, dispositivo ${ev.device?.name ?: ev.deviceId})"
-        keyLog += line
-        log("Tecla: $line")
+    // --- Utilidades --------------------------------------------------------------------------
+
+    private fun header(title: String, subtitle: String, back: Boolean) {
+        b.txtHeader.text = title
+        b.txtSubheader.text = subtitle
+        b.btnBack.visibility = if (back) View.VISIBLE else View.GONE
     }
 
-    // --- Utilidades -------------------------------------------------------------------------
+    private fun setPlayButtons(visible: Boolean) {
+        val v = if (visible) View.VISIBLE else View.GONE
+        b.btnPlayAll.visibility = v
+        b.btnShuffleAll.visibility = v
+        if (!visible) shownTracks = emptyList()
+    }
+
+    private fun showPanel(panel: View) {
+        for (v in listOf(b.list, b.txtEmpty, b.progress, b.setupPanel, b.toolsPanel)) v.visibility = if (v === panel) View.VISIBLE else View.GONE
+    }
+
+    private fun showRows(rows: List<Row>) {
+        adapter.submit(rows)
+        b.list.scrollToPosition(0)
+        showPanel(b.list)
+    }
+
+    private fun showMessage(text: String?, loading: Boolean = false) {
+        if (loading) showPanel(b.progress) else { b.txtEmpty.text = text; showPanel(b.txtEmpty) }
+    }
+
+    private fun showSetup() {
+        header("Pendrive", "não encontrado", back = false)
+        setPlayButtons(false)
+        val read = StorageVolumes.hasReadPermission(this)
+        val all = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+        b.setupText.text = buildString {
+            appendLine("1. Toque em \"Permitir acesso\" e aceite. ${if (read && all) "(já concedido ✓)" else "(pendente)"}")
+            appendLine("2. Se ainda não aparecer, toque em \"Escolher pendrive\". Na tela que abrir, escolha o pendrive, toque em \"Usar esta pasta\" e depois em \"Permitir\". Isso funciona mesmo quando a central bloqueia o acesso direto.")
+            append("Se nada funcionar, toque em \"Diagnóstico\": o relatório é gravado na pasta Download da central.")
+        }
+        showPanel(b.setupPanel)
+    }
 
     private fun log(msg: String) {
         b.txtLog.append(msg + "\n")
-        b.logScroll.post { b.logScroll.fullScroll(View.FOCUS_DOWN) }
+        if (tab == Tab.TOOLS) b.toolsPanel.post { b.toolsPanel.fullScroll(View.FOCUS_DOWN) }
     }
 
-    private fun describe(i: AudioFileInfo): String {
-        val kbps = if (i.averageBitrate > 0) " • ${i.averageBitrate / 1000} kbps" else ""
-        val kind = if (i.isHiRes) " • Hi-Res Lossless" else if (i.isLossless) " • Lossless" else ""
-        return "${FullTest.formatKey(i)}$kind$kbps • ${mmss(i.durationMs)}"
-    }
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
-    private fun mmss(ms: Long): String { val s = ms / 1000; return "%02d:%02d".format(s / 60, s % 60) }
-
-    // --- Lista ------------------------------------------------------------------------------
-
-    sealed class Entry {
-        data class Folder(val dir: File?, val title: String, val subtitle: String?) : Entry()
-        data class Track(val file: File, val title: String, val subtitle: String) : Entry()
-    }
-
-    class EntryAdapter(private val onClick: (Entry) -> Unit) : RecyclerView.Adapter<EntryAdapter.VH>() {
-        var entries: List<Entry> = emptyList(); private set
-
-        @SuppressLint("NotifyDataSetChanged")
-        fun submit(list: List<Entry>) { entries = list; notifyDataSetChanged() }
-
-        class VH(v: View) : RecyclerView.ViewHolder(v) {
-            val title: TextView = v.findViewById(android.R.id.text1)
-            val sub: TextView = v.findViewById(android.R.id.text2)
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val v = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
-            v.minimumHeight = (56 * parent.resources.displayMetrics.density).toInt()
-            return VH(v)
-        }
-
-        override fun getItemCount() = entries.size
-
-        override fun onBindViewHolder(h: VH, pos: Int) {
-            val e = entries[pos]
-            when (e) {
-                is Entry.Folder -> { h.title.text = "📁  ${e.title}"; h.sub.text = e.subtitle ?: "" }
-                is Entry.Track -> { h.title.text = e.title; h.sub.text = e.subtitle }
-            }
-            h.title.setTextColor(0xFFF5F5F7.toInt()); h.sub.setTextColor(0x99FFFFFF.toInt())
-            h.sub.visibility = if (h.sub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-            h.itemView.setOnClickListener { onClick(e) }
-        }
+    companion object {
+        private const val REQ_READ = 1
+        private const val REQ_ACCESS = 2
     }
 }

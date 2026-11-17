@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telas com 400 dp ou mais de altura (ex.: 1280×480 em 160 dpi). -->
+<resources>
+    <dimen name="screen_pad">14dp</dimen>
+    <dimen name="rail_width">190dp</dimen>
+    <dimen name="tab_height">58dp</dimen>
+    <dimen name="row_height">64dp</dimen>
+    <dimen name="header_height">60dp</dimen>
+    <dimen name="mini_height">76dp</dimen>
+    <dimen name="mini_cover">58dp</dimen>
+    <dimen name="text_tab">17sp</dimen>
+    <dimen name="text_row">18sp</dimen>
+    <dimen name="text_row_sub">14sp</dimen>
+    <dimen name="text_header">24sp</dimen>
+
+    <dimen name="player_pad">26dp</dimen>
+    <dimen name="player_gap">40dp</dimen>
+    <dimen name="player_topbar">48dp</dimen>
+    <dimen name="player_title">32sp</dimen>
+    <dimen name="player_artist">22sp</dimen>
+    <dimen name="player_album">17sp</dimen>
+    <dimen name="ctrl_size">68dp</dimen>
+    <dimen name="ctrl_play">92dp</dimen>
+    <dimen name="ctrl_pad">15dp</dimen>
+</resources>

@@ -13,8 +13,8 @@ android {
         minSdk = 24
         // Android 11 da central. Mantido em 30 para que o comportamento testado seja o do aparelho.
         targetSdk = 30
-        versionCode = 3
-        versionName = "0.3.0-etapa3"
+        versionCode = 4
+        versionName = "0.4.0"
         vectorDrawables.useSupportLibrary = true
     }
 

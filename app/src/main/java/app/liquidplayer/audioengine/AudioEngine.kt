@@ -36,6 +36,8 @@ object AudioEngine {
         @Volatile var underruns: Int = 0
         @Volatile var lastError: String? = null
 
+        fun reset() { decoderName = null; inputFormat = null; output = null; lastError = null }
+
         @OptIn(UnstableApi::class)
         fun inputDescription(): String = inputFormat?.let { f ->
             val codec = f.sampleMimeType?.substringAfter('/')?.uppercase() ?: "?"

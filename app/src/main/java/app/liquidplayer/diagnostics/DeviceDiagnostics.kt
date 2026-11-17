@@ -11,7 +11,6 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import app.liquidplayer.BuildConfig
-import app.liquidplayer.usb.StorageVolumes
 import java.io.File
 
 /** Coleta, dentro do próprio aparelho, o que não dá para descobrir sem ADB. */
@@ -59,14 +58,7 @@ object DeviceDiagnostics {
             }
         }
         appendLine("ALAC no sistema: " + if (alac.isEmpty()) "NENHUM decodificador declarado" else alac.joinToString())
-
-        appendLine("\n== Armazenamento")
-        appendLine("acesso a arquivos concedido: ${StorageVolumes.hasFileAccess(context)}")
-        StorageVolumes.list(context).forEach { v ->
-            appendLine("  volume \"${v.description}\" removível=${v.removable} principal=${v.primary} estado=${v.state} uuid=${v.uuid} raiz=${v.root}")
-        }
-        appendLine("pontos de montagem:")
-        StorageVolumes.mountPoints().forEach { appendLine("  $it") }
+        // O armazenamento (pendrive) tem relatório próprio: StorageProbe.
     }
 
     private fun cpuFreqs(): String = (0 until Runtime.getRuntime().availableProcessors()).joinToString { i ->

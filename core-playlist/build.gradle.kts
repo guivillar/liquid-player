@@ -15,3 +15,9 @@ kotlin {
 dependencies {
     testImplementation(libs.junit)
 }
+
+tasks.test {
+    // Opcional: PLAYLISTS_DIR=/Volumes/MUSICAS confere as playlists reais do pendrive.
+    System.getenv("PLAYLISTS_DIR")?.let { systemProperty("playlistsDir", it) }
+    testLogging { showStandardStreams = true }
+}

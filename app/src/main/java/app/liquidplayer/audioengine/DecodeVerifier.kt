@@ -14,9 +14,8 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.ffmpeg.FfmpegAudioDecoder
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import app.liquidplayer.metadata.AudioFileInfo
-import app.liquidplayer.metadata.FileSource
 import app.liquidplayer.metadata.Mp4Reader
-import java.io.File
+import app.liquidplayer.metadata.SeekableSource
 import java.nio.ByteBuffer
 
 /**
@@ -49,10 +48,11 @@ object DecodeVerifier {
             .filter { !it.isEncoder && it.supportedTypes.any { t -> t.equals(MimeTypes.AUDIO_ALAC, true) } }
             .map { it.name }
 
-    fun verify(file: File, path: Path, info: AudioFileInfo = Mp4Reader.read(file)): Result =
+    /** [open] abre o arquivo (caminho direto ou `content://`); é chamado uma vez por tentativa. */
+    fun verify(open: () -> SeekableSource, path: Path, info: AudioFileInfo): Result =
         when (path) {
-            Path.FFMPEG -> verifyFfmpeg(file, info)
-            Path.PLATFORM -> verifyPlatform(file, info)
+            Path.FFMPEG -> verifyFfmpeg(open, info)
+            Path.PLATFORM -> verifyPlatform(open, info)
         }
 
     private fun expected(info: AudioFileInfo) = info.durationMs * info.sampleRate / 1000
@@ -64,13 +64,13 @@ object DecodeVerifier {
     // --- FFmpeg ------------------------------------------------------------------------------
 
     @OptIn(UnstableApi::class)
-    private fun verifyFfmpeg(file: File, info: AudioFileInfo): Result {
+    private fun verifyFfmpeg(open: () -> SeekableSource, info: AudioFileInfo): Result {
         if (!FfmpegLibrary.isAvailable()) return fail(Path.FFMPEG, info, "FFmpeg", "biblioteca FFmpeg não carregou")
         val cookie = info.codecConfig
         val mime = if (info.codec == "alac") MimeTypes.AUDIO_ALAC else MimeTypes.AUDIO_AAC
         if (info.codec == "alac" && cookie == null) return fail(Path.FFMPEG, info, "FFmpeg", "ALAC sem magic cookie")
         val bits = info.bitsPerSample ?: 16
-        FileSource(file).use { src ->
+        open().use { src ->
             val table = Mp4Reader.readSampleTable(src)
             val format = Format.Builder()
                 .setSampleMimeType(mime)
@@ -139,7 +139,7 @@ object DecodeVerifier {
 
     // --- Decodificador do sistema --------------------------------------------------------------
 
-    private fun verifyPlatform(file: File, info: AudioFileInfo): Result {
+    private fun verifyPlatform(open: () -> SeekableSource, info: AudioFileInfo): Result {
         val names = platformAlacDecoders()
         if (info.codec != "alac") return fail(Path.PLATFORM, info, "-", "arquivo não é ALAC")
         if (names.isEmpty()) return fail(Path.PLATFORM, info, "-", "o sistema não declara decodificador ALAC")
@@ -149,21 +149,21 @@ object DecodeVerifier {
         val atom = ByteBuffer.allocate(36).putInt(36).putInt(0x616c6163).putInt(0).put(cookie).array()
         var last: Result? = null
         for (name in names) for (csd in listOf(cookie, atom)) {
-            val r = runMediaCodec(file, info, name, csd)
+            val r = runMediaCodec(open, info, name, csd)
             if (r.ok) return r
             last = r
         }
         return last!!
     }
 
-    private fun runMediaCodec(file: File, info: AudioFileInfo, name: String, csd: ByteArray): Result {
+    private fun runMediaCodec(open: () -> SeekableSource, info: AudioFileInfo, name: String, csd: ByteArray): Result {
         val bits = info.bitsPerSample ?: 16
         val hasher = PcmHasher(bits)
         var codec: MediaCodec? = null
         val start = SystemClock.elapsedRealtime()
         var outDesc = "-"
         try {
-            FileSource(file).use { src ->
+            open().use { src ->
                 val table = Mp4Reader.readSampleTable(src)
                 val fmt = MediaFormat.createAudioFormat(MimeTypes.AUDIO_ALAC, info.sampleRate, info.channels).apply {
                     setByteBuffer("csd-0", ByteBuffer.wrap(csd))

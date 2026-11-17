@@ -35,13 +35,20 @@ com volante a fazer.
 
 ## Biblioteca e USB
 
-- Acesso direto a arquivos com a permissão "Acesso a todos os arquivos" (sideload); Storage Access
-  Framework como alternativa.
-- Volumes descobertos via `StorageManager` e avisos de montagem; nenhum caminho fixo.
+- Três formas de ler o pendrive, testadas a cada abertura (`library/Sources.kt`); usa a que
+  funcionar, com preferência pela que o usuário escolheu:
+  1. **acesso direto** (`FileRoot`): volumes do `StorageManager`, pontos de montagem de
+     `/proc/mounts` e nomes comuns em centrais (`usb`, `udisk`, `otg`). Precisa da permissão de
+     leitura e, para ver arquivos que não são de música (playlists), de "acesso a todos os arquivos";
+  2. **pasta autorizada** no seletor do Android (`TreeRoot`, Storage Access Framework): independe
+     das permissões de arquivo; a autorização persiste;
+  3. **biblioteca de mídia do Android** (`MediaStoreRoot`): só o que o Android indexou.
+- Uma forma que mostra pastas mas nenhuma música é recusada (sintoma de permissão incompleta).
 - Faixas identificadas por **caminho relativo dentro da raiz da biblioteca**, não pelo número de série
   do volume (que muda ao formatar o pendrive).
-- Varredura incremental (tamanho + data de modificação). Tags, capas e parâmetros de áudio lidos
-  por um leitor MP4 próprio em Kotlin (`:core-metadata`), testável no Mac.
+- Tags, capas e parâmetros de áudio lidos por um leitor MP4 próprio em Kotlin (`:core-metadata`),
+  sobre um descritor de arquivo, igual para as três formas.
+- Pendente (Etapa 4): índice em banco com varredura incremental, busca e visões por artista/álbum.
 
 ## Dados
 
@@ -64,11 +71,15 @@ for achado fica marcado como ausente. Exporta com caminhos relativos em UTF-8.
 - **Pendente de decisão do usuário:** gerar na virada de domingo para segunda com a semana recém-
   terminada (padrão adotado) ou no domingo com a semana anterior.
 
-## Interface
+## Interface e reprodução em segundo plano
 
-1280×480, horizontal. Sem desfoque em tempo real (o `RenderEffect` só existe a partir do Android 12):
-fundo desfocado pré-calculado a partir da capa a cada troca de faixa, painéis translúcidos com borda
-de brilho, cantos arredondados, sombra leve.
+- Duas telas: **inicial** (Playlists, Pastas, Ferramentas e mini player) e **player em tela
+  cheia** (sem barras do sistema). Views, sem Compose.
+- 1280×480. Sem desfoque em tempo real (o `RenderEffect` só existe a partir do Android 12): fundo
+  desfocado pré-calculado a partir da capa a cada troca de faixa, painéis translúcidos com borda de
+  brilho, cantos arredondados. Tamanhos para telas baixas (240 dpi = 320 dp) e `values-h400dp`.
+- O player vive num `MediaSessionService` (Media3), com notificação de mídia. As telas usam
+  `MediaController`. Fila, posição e modos são salvos em `files/fila.json` e restaurados.
 
 ## Módulos
 

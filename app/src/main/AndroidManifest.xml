@@ -2,16 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Leitura direta das músicas no pendrive. No Android 11 é a permissão "Acesso a todos os
-         arquivos", concedida pelo usuário nas configurações (o app é instalado fora da Play Store). -->
+    <!-- Leitura das músicas no pendrive. Cada central restringe de um jeito, então o app usa
+         três caminhos: (1) leitura de arquivos + "Acesso a todos os arquivos"; (2) a pasta que o
+         usuário autoriza no seletor do Android; (3) a biblioteca de mídia do Android.
+         A permissão de escrita só vale em Androids antigos ou com sistema de arquivos sdcardfs. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Reprodução em segundo plano com notificação. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <application
         android:name=".LiquidApp"
@@ -34,5 +38,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.Liquid.Player" />
+
+        <service
+            android:name=".background.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
+        <!-- Botão "play" de Bluetooth/painel com o app fechado: retoma a última fila. -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

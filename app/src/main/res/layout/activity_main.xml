@@ -1,162 +1,377 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tela de teste da Etapa 3 (motor de áudio + diagnóstico). A interface final vem na Etapa 6. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Tela inicial: playlists, pastas do pendrive e ferramentas. O player abre em tela própria. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app"
-    android:orientation="horizontal"
-    android:padding="12dp">
+    android:background="@drawable/bg_app">
 
-    <!-- Navegador de arquivos -->
-    <LinearLayout
-        android:layout_width="360dp"
+    <!-- Fundo: capa da música atual desfocada (pré-calculada), sob uma película escura. -->
+    <ImageView
+        android:id="@+id/backdrop"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/panel_glass"
-        android:orientation="vertical"
-        android:padding="10dp">
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button android:id="@+id/btnVolumes" style="@style/GlassButton" android:text="Volumes" />
-            <Button android:id="@+id/btnUp" style="@style/GlassButton" android:text="↑ Voltar" />
-            <Button android:id="@+id/btnPermission" style="@style/GlassButton" android:text="Permitir" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtPath"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="start"
-            android:paddingVertical="6dp"
-            android:singleLine="true"
-            android:textColor="#99FFFFFF"
-            android:textSize="13sp" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/list"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-    </LinearLayout>
-
-    <!-- Reprodução -->
-    <LinearLayout
-        android:layout_width="0dp"
+    <View
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="@drawable/scrim_home" />
 
-        <TextView
-            android:id="@+id/txtTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:text="Nenhuma música"
-            android:textColor="#FFF5F5F7"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:padding="@dimen/screen_pad">
 
-        <TextView
-            android:id="@+id/txtArtist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="#B3FFFFFF"
-            android:textSize="18sp" />
-
-        <TextView
-            android:id="@+id/txtFormat"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#FFFA2D48"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/txtEngine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#99FFFFFF"
-            android:textSize="12sp" />
-
+        <!-- Menu lateral -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/txtElapsed" style="@style/TimeText" android:text="00:00" />
-            <SeekBar
-                android:id="@+id/seek"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:progressTint="#FFF5F5F7"
-                android:thumbTint="#FFF5F5F7" />
-            <TextView android:id="@+id/txtRemaining" style="@style/TimeText" android:text="-00:00" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <ImageButton android:id="@+id/btnPrev" style="@style/ControlButton" android:contentDescription="Anterior" android:src="@drawable/ic_prev" />
-            <ImageButton android:id="@+id/btnRew" style="@style/ControlButton" android:contentDescription="Voltar 10 segundos" android:src="@drawable/ic_rew" />
-            <ImageButton android:id="@+id/btnPlay" style="@style/ControlButton" android:layout_width="84dp" android:layout_height="84dp" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" />
-            <ImageButton android:id="@+id/btnFwd" style="@style/ControlButton" android:contentDescription="Avançar 10 segundos" android:src="@drawable/ic_fwd" />
-            <ImageButton android:id="@+id/btnNext" style="@style/ControlButton" android:contentDescription="Próxima" android:src="@drawable/ic_next" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <Button android:id="@+id/btnDecoder" style="@style/GlassButton" android:text="Decodificador" />
-            <Button android:id="@+id/btnVerify" style="@style/GlassButton" android:text="Verificar MD5" />
-            <Button android:id="@+id/btnDiag" style="@style/GlassButton" android:text="Diagnóstico" />
-            <Button android:id="@+id/btnFullTest" style="@style/GlassButton" android:text="Teste completo" />
-        </LinearLayout>
-
-        <ScrollView
-            android:id="@+id/logScroll"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="8dp"
-            android:layout_weight="1"
+            android:layout_width="@dimen/rail_width"
+            android:layout_height="match_parent"
             android:background="@drawable/panel_glass"
+            android:orientation="vertical"
             android:padding="8dp">
 
             <TextView
-                android:id="@+id/txtLog"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:textColor="#CCFFFFFF"
-                android:textIsSelectable="true"
-                android:textSize="11sp" />
-        </ScrollView>
-    </LinearLayout>
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp"
+                android:text="Liquid Player"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-    <!-- Capa -->
-    <ImageView
-        android:id="@+id/imgCover"
-        android:layout_width="300dp"
-        android:layout_height="300dp"
-        android:layout_gravity="center_vertical"
-        android:layout_marginStart="12dp"
-        android:adjustViewBounds="true"
-        android:background="@drawable/cover_placeholder"
-        android:contentDescription="Capa do álbum"
-        android:scaleType="fitCenter" />
-</LinearLayout>
+            <TextView
+                android:id="@+id/tabPlaylists"
+                style="@style/RailTab"
+                android:drawableStart="@drawable/ic_playlist"
+                android:text="Playlists" />
+
+            <TextView
+                android:id="@+id/tabFolders"
+                style="@style/RailTab"
+                android:drawableStart="@drawable/ic_folder"
+                android:text="Pastas" />
+
+            <TextView
+                android:id="@+id/tabTools"
+                style="@style/RailTab"
+                android:drawableStart="@drawable/ic_tools"
+                android:text="Ferramentas" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/txtSource"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_usb"
+                android:drawablePadding="6dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:padding="6dp"
+                android:textColor="@color/text_tertiary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Conteúdo -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="@dimen/screen_pad"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/header_height"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btnBack"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/icon_btn_bg"
+                    android:contentDescription="Voltar"
+                    android:padding="11dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_back"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/txtHeader"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_header"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtSubheader"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="start"
+                        android:singleLine="true"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnShuffleAll"
+                    style="@style/GlassButton"
+                    android:drawableStart="@drawable/ic_shuffle"
+                    android:text="Aleatório"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btnPlayAll"
+                    style="@style/GlassButton"
+                    android:drawableStart="@drawable/ic_play_small"
+                    android:text="Tocar"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/panel_glass">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/list"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:fadeScrollbars="false"
+                    android:padding="6dp"
+                    android:scrollbarStyle="insideOverlay"
+                    android:scrollbarThumbVertical="@drawable/scroll_thumb"
+                    android:scrollbars="vertical" />
+
+                <TextView
+                    android:id="@+id/txtEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:padding="24dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/progress"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="@color/text_secondary"
+                    android:visibility="gone" />
+
+                <!-- Pendrive não encontrado / sem permissão -->
+                <ScrollView
+                    android:id="@+id/setupPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="18dp">
+
+                        <TextView
+                            android:id="@+id/setupTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:drawableStart="@drawable/ic_warning"
+                            android:drawablePadding="10dp"
+                            android:gravity="center_vertical"
+                            android:text="O app ainda não consegue ler o pendrive"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/setupText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="3dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="15sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/setupPermission" style="@style/GlassButton" android:text="1. Permitir acesso" />
+                            <Button android:id="@+id/setupPick" style="@style/GlassButton" android:drawableStart="@drawable/ic_usb" android:text="2. Escolher pendrive" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/setupRetry" style="@style/GlassButton" android:text="Procurar de novo" />
+                            <Button android:id="@+id/setupDiag" style="@style/GlassButton" android:text="Diagnóstico" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </ScrollView>
+
+                <!-- Ferramentas -->
+                <ScrollView
+                    android:id="@+id/toolsPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fadeScrollbars="false"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView style="@style/SectionTitle" android:layout_marginTop="0dp" android:text="Pendrive" />
+
+                        <TextView
+                            android:id="@+id/txtSourceInfo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/btnPermission" style="@style/GlassButton" android:text="Permitir acesso" />
+                            <Button android:id="@+id/btnPickUsb" style="@style/GlassButton" android:drawableStart="@drawable/ic_usb" android:text="Escolher pendrive" />
+                            <Button android:id="@+id/btnRescan" style="@style/GlassButton" android:text="Procurar de novo" />
+                        </LinearLayout>
+
+                        <TextView style="@style/SectionTitle" android:text="Formas de leitura encontradas (toque para usar)" />
+
+                        <LinearLayout
+                            android:id="@+id/sourcesList"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+
+                        <TextView style="@style/SectionTitle" android:text="Áudio" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/btnDecoder" style="@style/GlassButton" android:text="Decodificador" />
+                            <Button android:id="@+id/btnVerify" style="@style/GlassButton" android:text="Verificar MD5 da música atual" />
+                        </LinearLayout>
+
+                        <TextView style="@style/SectionTitle" android:text="Testes" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button android:id="@+id/btnDiag" style="@style/GlassButton" android:text="Diagnóstico" />
+                            <Button android:id="@+id/btnFullTest" style="@style/GlassButton" android:text="Teste completo" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/txtLog"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:fontFamily="monospace"
+                            android:textColor="#CCFFFFFF"
+                            android:textIsSelectable="true"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </ScrollView>
+            </FrameLayout>
+
+            <!-- Mini player: toque para abrir o player em tela cheia -->
+            <LinearLayout
+                android:id="@+id/mini"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/mini_height"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/panel_glass"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/miniCover"
+                    android:layout_width="@dimen/mini_cover"
+                    android:layout_height="@dimen/mini_cover"
+                    android:background="@drawable/cover_placeholder"
+                    android:contentDescription="Capa"
+                    android:scaleType="centerCrop" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/miniTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_row"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/miniArtist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="@dimen/text_row_sub" />
+
+                    <ProgressBar
+                        android:id="@+id/miniProgress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3dp"
+                        android:layout_marginTop="5dp"
+                        android:max="1000"
+                        android:progressDrawable="@drawable/mini_progress" />
+                </LinearLayout>
+
+                <ImageButton android:id="@+id/miniPrev" style="@style/MiniButton" android:layout_marginStart="8dp" android:contentDescription="Anterior" android:src="@drawable/ic_prev" />
+                <ImageButton android:id="@+id/miniPlay" style="@style/MiniButton" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" />
+                <ImageButton android:id="@+id/miniNext" style="@style/MiniButton" android:contentDescription="Próxima" android:src="@drawable/ic_next" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

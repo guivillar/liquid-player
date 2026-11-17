@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="bg_deep">#FF07080C</color>
     <color name="text_primary">#FFF5F5F7</color>
+    <color name="text_secondary">#B3FFFFFF</color>
+    <color name="text_tertiary">#80FFFFFF</color>
     <color name="accent">#FFFA2D48</color>
 
     <style name="Theme.Liquid" parent="Theme.AppCompat.NoActionBar">
@@ -12,5 +14,11 @@
         <item name="colorControlActivated">@color/accent</item>
         <item name="android:statusBarColor">@color/bg_deep</item>
         <item name="android:navigationBarColor">@color/bg_deep</item>
+    </style>
+
+    <!-- Player: tela cheia, sem barras do sistema (deslizar da borda as mostra por alguns segundos). -->
+    <style name="Theme.Liquid.Player">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
     </style>
 </resources>
