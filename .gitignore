@@ -14,3 +14,8 @@ third_party/
 decoder-ffmpeg/src/main/jni/ffmpeg
 # APKs de entrega ficam em dist/ (versionados à parte, se desejado).
 dist/
+# Chave de assinatura e senhas: só no computador local (veja app/build.gradle.kts).
+keystore/
+keystore.properties
+*.keystore
+*.jks

@@ -18,22 +18,33 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
-    // Chave que assinou as versões instaladas na central (0.3.0 em diante). Fica no repositório
-    // (privado) para que qualquer computador gere APKs que atualizam o app sem desinstalar.
-    // É uma chave de teste com as senhas padrão do Android, não uma chave de loja.
+    // Chave que assinou as versões instaladas na central (0.3.0 em diante). Ela e as senhas NÃO
+    // ficam no repositório: são lidas de keystore.properties (ignorado pelo Git), na raiz:
+    //   storeFile=keystore/liquidplayer.keystore
+    //   storePassword=...
+    //   keyAlias=...
+    //   keyPassword=...
+    // Sem esse arquivo o projeto compila mesmo assim: debug com a chave de debug padrão do Android
+    // e release sem assinatura (não instala por cima das versões da central).
+    val keystoreProps = java.util.Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val centralKey = keystoreProps.getProperty("storeFile")?.let { rootProject.file(it) }?.takeIf { it.exists() }
+    if (centralKey == null) logger.warn("keystore.properties ausente: APK de release sairá sem assinatura")
     signingConfigs {
-        create("central") {
-            storeFile = rootProject.file("keystore/liquidplayer.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        if (centralKey != null) create("central") {
+            storeFile = centralKey
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
         }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.getByName("central")
+            if (centralKey != null) signingConfig = signingConfigs.getByName("central")
             // x86_64 só para o emulador do Mac.
             ndk { abiFilters += listOf("armeabi-v7a", "x86_64") }
         }
@@ -41,7 +52,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("central")
+            if (centralKey != null) signingConfig = signingConfigs.getByName("central")
             // Central: somente ARM32. `-PemuladorX86` inclui x86_64 para testar o APK otimizado no emulador.
             ndk {
                 abiFilters += "armeabi-v7a"

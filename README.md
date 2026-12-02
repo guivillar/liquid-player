@@ -21,9 +21,21 @@ tools/compilar-ffmpeg.sh
 ./gradlew assembleRelease
 ```
 
-O APK é assinado com `keystore/liquidplayer.keystore`, a mesma chave das versões já instaladas
-na central. Com ela, uma versão nova instala por cima da anterior sem perder permissões nem a
-fila salva.
+### Assinatura
+
+A chave que assina os APKs da central **não fica no repositório**. Para gerar um APK que instala
+por cima das versões já instaladas (sem perder permissões nem a fila salva), crie
+`keystore.properties` na raiz, ignorado pelo Git:
+
+```properties
+storeFile=keystore/liquidplayer.keystore
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Sem esse arquivo o projeto compila do mesmo jeito: o debug usa a chave de debug padrão do Android e
+o release sai sem assinatura.
 
 ## Licença
 
