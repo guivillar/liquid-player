@@ -1,5 +1,7 @@
 # Liquid Player
 
+[![CI](https://github.com/guivillar/liquid-player/actions/workflows/ci.yml/badge.svg)](https://github.com/guivillar/liquid-player/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/guivillar/liquid-player)](https://github.com/guivillar/liquid-player/releases/latest)
+
 **Lossless ALAC music player for cheap Android car head units.**
 
 [Português](README.pt-BR.md) · [Download the APK](https://github.com/guivillar/liquid-player/releases/latest) · [Report your head unit](https://github.com/guivillar/liquid-player/issues/new?template=head-unit-report.yml)
@@ -96,14 +98,14 @@ Without it, debug builds use the default Android debug key and release builds ar
 
 ## Architecture
 
-Kotlin with Android Views (no Compose, to keep startup and memory low on weak hardware), Media3
-ExoPlayer 1.11.1 and Room. Modules:
+Kotlin with Android Views (no Compose, to keep startup and memory low on weak hardware) and Media3
+ExoPlayer 1.11.1. Modules:
 
 | Module | What it does |
 |---|---|
 | `:core-metadata` | Pure-Kotlin MP4 reader: tags, cover art, ALAC/AAC parameters |
 | `:core-playlist` | M3U/M3U8 parsing and track matching |
-| `:core-stats` | Play-count rules and weekly Top 10 |
+| `:core-stats` | Planned: play-count rules and weekly Top 10 (empty for now) |
 | `:decoder-ffmpeg` | Media3 FFmpeg audio decoder (from androidx/media, Apache 2.0) |
 | `:app` | Player service, USB library, UI, diagnostics |
 
@@ -116,10 +118,11 @@ bit-perfect output.
 
 ## Roadmap
 
-- Library index with incremental scanning, search, and artist/album views
-- Weekly Top 10 screen
+- Library index with incremental scanning, search, and artist/album views ([#3](https://github.com/guivillar/liquid-player/issues/3))
+- Play counts and a weekly Top 10 (`:core-stats`)
+- FLAC ([#4](https://github.com/guivillar/liquid-player/issues/4)) and arm64 builds ([#2](https://github.com/guivillar/liquid-player/issues/2))
 - More head units confirmed (see the head unit reports)
-- English UI (the UI is in Portuguese today)
+- English UI; the UI is in Portuguese today ([#1](https://github.com/guivillar/liquid-player/issues/1))
 
 See the [open issues](https://github.com/guivillar/liquid-player/issues). Contributions are
 welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md).
