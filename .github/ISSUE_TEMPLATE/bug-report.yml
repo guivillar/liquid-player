@@ -1,0 +1,37 @@
+name: Bug report / Relatar problema
+description: Something doesn't work as expected. / Algo não funciona como deveria.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Liquid Player version (versão)
+      placeholder: "0.4.1"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version (aparelho e versão do Android)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? (O que aconteceu e o que você esperava?)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (passos para reproduzir)
+  - type: textarea
+    id: file
+    attributes:
+      label: File format, if it's about a specific track (formato do arquivo)
+      placeholder: "ALAC 24/96, .m4a, exported by …"
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report (optional) / Relatório de diagnóstico (opcional)
+      render: text

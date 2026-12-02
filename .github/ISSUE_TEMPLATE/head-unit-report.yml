@@ -1,0 +1,61 @@
+name: Head unit report / Relato de central
+description: Tell us how Liquid Player runs on your head unit, whether it worked or not. / Conte como o Liquid Player roda na sua central, tendo funcionado ou não.
+title: "[Head unit] <brand/model>"
+labels: ["head-unit-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports from real devices are the most useful contribution to this project.
+        Obrigado! Relatos de aparelhos reais são a contribuição mais útil para este projeto.
+  - type: input
+    id: model
+    attributes:
+      label: Head unit brand / model (marca / modelo)
+      placeholder: "e.g. Generic 9\" Android 11, TS10, Multilaser…"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version / CPU / RAM
+      placeholder: "Android 11, ARM32 (armeabi-v7a), 2 GB"
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen resolution / density (resolução / densidade)
+      placeholder: "1280x480, 160 dpi"
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work? (Funcionou?)
+      options:
+        - "Yes, ALAC plays fine / Sim, ALAC toca bem"
+        - "Partially (describe below) / Em parte (descreva abaixo)"
+        - "No / Não"
+    validations:
+      required: true
+  - type: dropdown
+    id: usb
+    attributes:
+      label: Which USB access method worked? (Ferramentas → Formas de leitura)
+      multiple: true
+      options:
+        - "Direct access / Acesso direto"
+        - "Authorized folder (picker) / Pasta autorizada"
+        - "Android media library / Biblioteca do Android"
+        - "None / Nenhuma"
+        - "Don't know / Não sei"
+  - type: textarea
+    id: details
+    attributes:
+      label: Details (detalhes)
+      description: Decoder shown, highest format that played smoothly, anything odd. / Decodificador mostrado, maior formato que tocou sem travar, qualquer coisa estranha.
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic or Full test report (optional) / Relatório de diagnóstico ou teste completo (opcional)
+      description: Ferramentas → Diagnóstico / Teste completo writes a .txt file to the USB stick. Paste it or attach it.
+      render: text
