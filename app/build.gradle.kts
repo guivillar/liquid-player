@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
 }
+
+// Chave de assinatura: lida de keystore.properties (fora do Git). Veja o comentário em signingConfigs.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { stream -> load(stream) }
+}
+val centralKey: File? = keystoreProps.getProperty("storeFile")
+    ?.let { path -> rootProject.file(path) }
+    ?.takeIf { file -> file.exists() }
+if (centralKey == null) logger.warn("keystore.properties ausente: APK de release sairá sem assinatura")
 
 android {
     namespace = "app.liquidplayer"
@@ -26,12 +38,6 @@ android {
     //   keyPassword=...
     // Sem esse arquivo o projeto compila mesmo assim: debug com a chave de debug padrão do Android
     // e release sem assinatura (não instala por cima das versões da central).
-    val keystoreProps = java.util.Properties().apply {
-        val f = rootProject.file("keystore.properties")
-        if (f.exists()) f.inputStream().use { load(it) }
-    }
-    val centralKey = keystoreProps.getProperty("storeFile")?.let { rootProject.file(it) }?.takeIf { it.exists() }
-    if (centralKey == null) logger.warn("keystore.properties ausente: APK de release sairá sem assinatura")
     signingConfigs {
         if (centralKey != null) create("central") {
             storeFile = centralKey
