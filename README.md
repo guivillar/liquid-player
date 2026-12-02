@@ -24,3 +24,16 @@ tools/compilar-ffmpeg.sh
 O APK é assinado com `keystore/liquidplayer.keystore`, a mesma chave das versões já instaladas
 na central. Com ela, uma versão nova instala por cima da anterior sem perder permissões nem a
 fila salva.
+
+## Licença
+
+O código do Liquid Player está sob a [licença MIT](LICENSE).
+
+Partes de terceiros mantêm as próprias licenças:
+
+- `decoder-ffmpeg/`: código do [androidx/media](https://github.com/androidx/media) 1.11.1,
+  licença Apache 2.0 (o aviso original está no topo de cada arquivo).
+- **FFmpeg**: não fica no repositório; `tools/compilar-ffmpeg.sh` baixa e compila só os
+  decodificadores ALAC e AAC, sem as opções GPL e não livres, ou seja, sob a
+  [LGPL 2.1 ou posterior](https://www.ffmpeg.org/legal.html). Os APKs das Releases incluem essa
+  biblioteca; o código-fonte e o script para recompilá-la estão aqui e no site do FFmpeg.
